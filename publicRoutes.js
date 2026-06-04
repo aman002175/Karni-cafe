@@ -27,7 +27,7 @@ function getDistanceKm(lat1, lon1, lat2, lon2) {
     return R * c; // Distance in km
 }
 
-const headStyles = '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><style>@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"); body { font-family: "Poppins", sans-serif; background: #f9fafb; color: #111827; margin: 0; } .nav-bar { position: fixed; top: 0; width: 100%; height: 60px; background: #ffffff; z-index: 1000; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; box-sizing: border-box; border-bottom: 1px solid #e5e7eb; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); } .side-menu { position: fixed; top: 0; left: -100%; width: 280px; height: 100%; background: #ffffff; z-index: 2001; transition: 0.3s; padding: 60px 30px; box-sizing: border-box; border-right: 1px solid #e5e7eb; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); } .side-menu.active { left: 0; } .side-menu a { display: block; color: #374151; font-size: 1.1rem; text-decoration: none; margin-bottom: 20px; font-weight: 600; transition: 0.2s; } .side-menu a:hover { color: #4f46e5; } .hero { height: 20vh; background: linear-gradient(135deg, #f9fafb 0%, #f3f4f6 100%); display: flex; align-items: center; justify-content: center; flex-direction: column; position: relative; margin-top: 60px; border-bottom: 1px solid #e5e7eb; } .hero h1, .hero p { margin: 0; } .cat-slider { position: sticky; top: 60px; background: #f9fafb; z-index: 900; overflow-x: auto; white-space: nowrap; padding: 12px 15px; border-bottom: 1px solid #e5e7eb; scroll-behavior: smooth; } .cat-slider::-webkit-scrollbar { display: none; } .cat-pill { display: inline-block; padding: 8px 18px; background: #ffffff; border-radius: 25px; color: #374151; text-decoration: none; margin-right: 10px; border: 1px solid #d1d5db; font-weight: 600; font-size: 0.9rem; transition: 0.2s; } .cat-pill:hover, .cat-pill.active { background: #4f46e5; color: #ffffff; border-color: #4f46e5; } .cat-title { color: #4f46e5; font-size: 1.8rem; font-weight: 700; margin: 30px 15px 15px; border-left: 4px solid #4f46e5; padding-left: 10px; } .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding: 0 15px; } .food-card { background: #ffffff; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; border: 1px solid #e5e7eb; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05); transition: transform 0.2s, box-shadow 0.2s; } .food-card:hover { transform: translateY(-3px); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); } .food-card img { width: 100%; height: 130px; object-fit: cover; border-bottom: 1px solid #e5e7eb; } .fc-content { padding: 10px; display: flex; flex-direction: column; flex: 1; justify-content: space-between; } .qty-box { display: flex; justify-content: space-between; align-items: center; background: #f3f4f6; padding: 5px; border-radius: 8px; margin-top: 10px; border: 1px solid #e5e7eb; } .qty-btn { background: #4f46e5; color: #ffffff; border: none; width: 35px; height: 35px; border-radius: 8px; font-weight: bold; font-size: 1.2rem; cursor: pointer; transition: 0.2s; } .qty-btn:hover { background: #3730a3; } .form-input { width: 100%; padding: 14px; margin-bottom: 12px; border-radius: 8px; border: 1px solid #d1d5db; background: #ffffff; color: #111827; box-sizing: border-box; font-family: inherit; transition: 0.2s; } .form-input:focus { border-color: #4f46e5; outline: none; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); } .btn-primary { background: #1f2937; color: #ffffff; padding: 15px; border: none; border-radius: 8px; font-weight: bold; width: 100%; cursor: pointer; font-size: 1.1rem; font-family: inherit; transition: 0.2s; } .btn-primary:hover { background: #111827; } .btn-green { background: #10b981; color: #ffffff; padding: 12px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-family: inherit; transition: 0.2s; } .btn-green:hover { background: #059669; } .footer { text-align: center; padding: 40px 20px; color: #4b5563; font-size: 0.9rem; border-top: 1px solid #e5e7eb; margin-top: 40px; background: #ffffff; } .footer a { color: #4b5563; text-decoration: none; margin: 0 10px; font-weight: 500; } .footer a:hover { color: #4f46e5; } .modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(17, 24, 39, 0.7); backdrop-filter: blur(4px); z-index:3000; overflow-y:auto; padding:20px; box-sizing:border-box; } .type-btn { flex: 1; padding: 12px; border-radius: 8px; font-weight: bold; border: 1px solid #d1d5db; cursor: pointer; background: #ffffff; color: #374151; transition: 0.2s; } .type-btn.active { background: #4f46e5; color: #ffffff; border-color: #4f46e5; }</style>';
+const headStyles = '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><style>@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"); body { font-family: "Poppins", sans-serif; background: #f9fafb; color: #111827; margin: 0; } .nav-bar { position: fixed; top: 0; width: 100%; height: 60px; background: #ffffff; z-index: 1000; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; box-sizing: border-box; border-bottom: 1px solid #e5e7eb; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); } .side-menu { position: fixed; top: 0; left: -100%; width: 280px; height: 100%; background: #ffffff; z-index: 2001; transition: 0.3s; padding: 60px 30px; box-sizing: border-box; border-right: 1px solid #e5e7eb; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); } .side-menu.active { left: 0; } .side-menu a { display: block; color: #374151; font-size: 1.1rem; text-decoration: none; margin-bottom: 20px; font-weight: 600; transition: 0.2s; } .side-menu a:hover { color: #4f46e5; } .hero { height: 20vh; background: linear-gradient(135deg, #f9fafb 0%, #f3f4f6 100%); display: flex; align-items: center; justify-content: center; flex-direction: column; position: relative; margin-top: 60px; border-bottom: 1px solid #e5e7eb; } .hero h1, .hero p { margin: 0; } .cat-slider { position: sticky; top: 60px; background: #f9fafb; z-index: 900; overflow-x: auto; white-space: nowrap; padding: 12px 15px; border-bottom: 1px solid #e5e7eb; scroll-behavior: smooth; } .cat-slider::-webkit-scrollbar { display: none; } .cat-pill { display: inline-block; padding: 8px 18px; background: #ffffff; border-radius: 25px; color: #374151; text-decoration: none; margin-right: 10px; border: 1px solid #d1d5db; font-weight: 600; font-size: 0.9rem; transition: 0.2s; } .cat-pill:hover, .cat-pill.active { background: #4f46e5; color: #ffffff; border-color: #4f46e5; } .cat-title { color: #4f46e5; font-size: 1.8rem; font-weight: 700; margin: 30px 15px 15px; border-left: 4px solid #4f46e5; padding-left: 10px; } .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 15px; padding: 0 15px; } .scroll-hide { opacity: 0; transform: translateY(30px); transition: opacity 0.6s ease-out, transform 0.6s ease-out; } .scroll-show { opacity: 1; transform: translateY(0); } #advRobot { position: fixed; z-index: 100; pointer-events: auto; cursor: grab; touch-action: none; width: 65px; height: 85px; transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), top 0.6s ease-out, left 0.6s ease-out; bottom: 20px; right: 20px; } #advRobot.dragging { cursor: grabbing; transition: none !important; } .adv-struggle { animation: rbStruggle 0.1s infinite alternate; } .adv-struggle .rb-arm-l { animation: rbFlailL 0.2s infinite alternate; } .adv-struggle .rb-arm-r { animation: rbFlailR 0.2s infinite alternate; } .adv-struggle .rb-leg-l { animation: rbKick 0.15s infinite alternate; } .adv-struggle .rb-leg-r { animation: rbKick 0.15s infinite alternate reverse; } .rb-leg-l, .rb-leg-r { transition: transform 0.3s; } .rb-head { transform-origin: center bottom; animation: rbBreathe 3s infinite ease-in-out; } .rb-eyes { animation: rbBlink 4s infinite; } .rb-arm-l { transform-origin: 60px 140px; transition: transform 0.3s; } .rb-arm-r { transform-origin: 140px 140px; transition: transform 0.3s; } .rb-body { animation: rbBreathe 3s infinite ease-in-out reverse; } .rb-mouth { transition: all 0.3s; fill: none; stroke: #fbbf24; stroke-width: 6; stroke-linecap: round; } .adv-idle .rb-mouth { d: path("M 80 95 Q 100 95 120 95"); } .adv-happy .rb-mouth { d: path("M 75 90 Q 100 110 125 90"); } .adv-sad .rb-mouth { d: path("M 80 105 Q 100 90 120 105"); } .adv-happy .rb-head { animation: rbHeadDown 0.3s forwards; } .adv-happy .rb-arm-l { animation: rbHoldDiary 0.3s forwards; } .adv-happy .rb-arm-r { animation: rbWrite 0.15s infinite alternate; } .adv-sad .rb-head { transform: translateY(10px) rotate(10deg); } .adv-sad .rb-arm-l { transform: rotate(20deg); } .adv-sad .rb-arm-r { transform: rotate(-20deg); } .adv-excited { animation: rbJump 0.6s infinite alternate; } @keyframes rbHeadDown { 100% { transform: translateY(5px) rotate(-15deg); } } @keyframes rbStruggle { 0% { transform: rotate(-5deg) translateX(-2px); } 100% { transform: rotate(5deg) translateX(2px); } } @keyframes rbFlailL { 0% { transform: rotate(-60deg); } 100% { transform: rotate(20deg); } } @keyframes rbFlailR { 0% { transform: rotate(60deg); } 100% { transform: rotate(-20deg); } } @keyframes rbKick { 0% { transform: rotate(-30deg); } 100% { transform: rotate(30deg); } } @keyframes rbBreathe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } } @keyframes rbBlink { 0%, 96%, 98%, 100% { transform: scaleY(1); } 97%, 99% { transform: scaleY(0.1); } } @keyframes rbHoldDiary { 0% { transform: rotate(0deg); } 100% { transform: rotate(30deg) translateX(10px) translateY(-5px); } } @keyframes rbWrite { 0% { transform: rotate(-25deg) translateX(-15px) translateY(-5px); } 100% { transform: rotate(-35deg) translateX(-15px) translateY(-5px); } } @keyframes rbJump { 0% { transform: translateY(0); } 100% { transform: translateY(-40px); } } .food-card { background: #ffffff; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; border: 1px solid #e5e7eb; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05); transition: transform 0.2s, box-shadow 0.2s; } .food-card:hover { transform: translateY(-3px); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); } .food-card img { width: 100%; height: 130px; object-fit: cover; border-bottom: 1px solid #e5e7eb; } .fc-content { padding: 10px; display: flex; flex-direction: column; flex: 1; justify-content: space-between; } .qty-box { display: flex; justify-content: space-between; align-items: center; background: #f3f4f6; padding: 5px; border-radius: 8px; margin-top: 10px; border: 1px solid #e5e7eb; } .qty-btn { background: #4f46e5; color: #ffffff; border: none; width: 35px; height: 35px; border-radius: 8px; font-weight: bold; font-size: 1.2rem; cursor: pointer; transition: 0.2s; } .qty-btn:hover { background: #3730a3; } .form-input { width: 100%; padding: 14px; margin-bottom: 12px; border-radius: 8px; border: 1px solid #d1d5db; background: #ffffff; color: #111827; box-sizing: border-box; font-family: inherit; transition: 0.2s; } .form-input:focus { border-color: #4f46e5; outline: none; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); } .btn-primary { background: #1f2937; color: #ffffff; padding: 15px; border: none; border-radius: 8px; font-weight: bold; width: 100%; cursor: pointer; font-size: 1.1rem; font-family: inherit; transition: 0.2s; } .btn-primary:hover { background: #111827; } .btn-green { background: #10b981; color: #ffffff; padding: 12px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-family: inherit; transition: 0.2s; } .btn-green:hover { background: #059669; } .footer { text-align: center; padding: 40px 20px; color: #4b5563; font-size: 0.9rem; border-top: 1px solid #e5e7eb; margin-top: 40px; background: #ffffff; } .footer a { color: #4b5563; text-decoration: none; margin: 0 10px; font-weight: 500; } .footer a:hover { color: #4f46e5; } .modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(17, 24, 39, 0.7); backdrop-filter: blur(4px); z-index:3000; overflow-y:auto; padding:20px; box-sizing:border-box; } .type-btn { flex: 1; padding: 12px; border-radius: 8px; font-weight: bold; border: 1px solid #d1d5db; cursor: pointer; background: #ffffff; color: #374151; transition: 0.2s; } .type-btn.active { background: #4f46e5; color: #ffffff; border-color: #4f46e5; }</style>';
 const osScript = '<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script><script>window.OneSignalDeferred = window.OneSignalDeferred || []; window.OneSignalDeferred.push(async function(OneSignal) { await OneSignal.init({ appId: "e712d8a9-2801-4d45-807e-02f9d613661f", safari_web_id: "web.onesignal.auto.504512c8-952a-4d80-9d02-48e16e3cc659", notifyButton: { enable: true } }); }); function promptPush() { window.OneSignalDeferred.push(function(OneSignal) { OneSignal.Notifications.requestPermission(); alert("Customer Notifications Request Sent!"); }); } function setPhoneTag(phone) { window.OneSignalDeferred.push(function(OneSignal) { OneSignal.User.addTag("phone", phone); }); }</script>';
 
 const masterLogicScript = `
@@ -79,7 +79,7 @@ function uQty(id, change) {
         let key = id + (sel ? '-' + sel.value : '');
         if (!cart[key]) { cart[key] = { name: name, price: price, qty: 0, orgId: id }; }
         
-        if (change === 1) animateFly(id);
+        if (change === 1) { animateFly(id); const rb = document.getElementById('advRobot'); if(rb) { rb.className = 'adv-happy'; setTimeout(()=>{ if(!window.isDraggingRobot) rb.className = 'adv-idle'; }, 1500); } }
         
         cart[key].qty += change; if (cart[key].qty <= 0) { delete cart[key]; }
         let tQty = 0; for (let k in cart) { if (cart[k].orgId === id) tQty += cart[k].qty; }
@@ -218,6 +218,109 @@ async function track() {
     } catch(e) { b.innerHTML = "<p style='color:#e74c3c;'>Error occurred!</p>"; window.onerror('Track Error: ' + e.message, window.location.href, 0); }
 }
 async function cancelOrder(id) { let r = prompt("Please enter a reason for cancellation:"); if(!r) return; document.getElementById('tR').innerHTML = "Cancelling..."; await fetch('/api/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-csrf-token': window._csrf || '' }, body: JSON.stringify({ id: id, reason: r }) }); track(); }
+let currentTargetCard = null;
+window.isDraggingRobot = false;
+let dragStartX = 0, dragStartY = 0;
+let initialRobotX = 0, initialRobotY = 0;
+let hasMovedRobot = false;
+let isAnimating = false;
+
+document.addEventListener('scroll', () => {
+    const robot = document.getElementById('advRobot');
+    if(!robot || isAnimating || window.isDraggingRobot) return;
+    if(window.scrollY % 15 !== 0) return; 
+    const cards = document.querySelectorAll('.food-card');
+    let vCards = [];
+    cards.forEach(c => {
+        const r = c.getBoundingClientRect();
+        if(r.top >= 60 && r.bottom <= window.innerHeight) vCards.push(c);
+    });
+    if(vCards.length > 0) {
+        const rCard = vCards[Math.floor(Math.random() * vCards.length)];
+        if(currentTargetCard === rCard) return;
+        currentTargetCard = rCard;
+        const rect = rCard.getBoundingClientRect();
+        const absoluteTop = rect.top + window.scrollY;
+        const absoluteLeft = rect.left + window.scrollX;
+        const absoluteRight = rect.right + window.scrollX;
+        robot.style.position = 'absolute';
+        robot.style.bottom = 'auto'; 
+        robot.style.right = 'auto';
+        if(Math.random() > 0.5) {
+            robot.style.top = (absoluteTop + 30) + 'px';
+            robot.style.left = (absoluteRight + 5) + 'px'; 
+        } else {
+            robot.style.top = (absoluteTop + 30) + 'px';
+            robot.style.left = (absoluteLeft - 85) + 'px';
+        }
+    } else {
+        robot.style.position = 'fixed';
+        robot.style.top = 'auto'; robot.style.left = 'auto'; robot.style.bottom = '20px'; robot.style.right = '20px';
+        currentTargetCard = null;
+    }
+});
+
+document.addEventListener("DOMContentLoaded", function() {
+    if(window.IntersectionObserver) {
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('scroll-show'); });
+        }, { threshold: 0.1 });
+        setTimeout(() => {
+            document.querySelectorAll('.food-card').forEach(el => { el.classList.add('scroll-hide'); observer.observe(el); });
+        }, 500);
+    }
+    const robotEl = document.getElementById('advRobot');
+    if(robotEl) {
+        const startDrag = (e) => {
+            if(e.type === 'touchstart') e.preventDefault();
+            window.isDraggingRobot = true;
+            hasMovedRobot = false;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            dragStartX = clientX;
+            dragStartY = clientY;
+            const rect = robotEl.getBoundingClientRect();
+            initialRobotX = rect.left;
+            initialRobotY = rect.top;
+            robotEl.classList.add('dragging', 'adv-struggle');
+            robotEl.classList.remove('adv-idle', 'adv-happy', 'adv-sad', 'adv-excited');
+            robotEl.style.position = 'fixed';
+            robotEl.style.top = initialRobotY + 'px';
+            robotEl.style.left = initialRobotX + 'px';
+            robotEl.style.bottom = 'auto'; robotEl.style.right = 'auto';
+        };
+        const moveDrag = (e) => {
+            if(!window.isDraggingRobot) return;
+            hasMovedRobot = true;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            const dx = clientX - dragStartX;
+            const dy = clientY - dragStartY;
+            robotEl.style.left = (initialRobotX + dx) + 'px';
+            robotEl.style.top = (initialRobotY + dy) + 'px';
+        };
+        const endDrag = (e) => {
+            if(!window.isDraggingRobot) return;
+            window.isDraggingRobot = false;
+            robotEl.classList.remove('dragging', 'adv-struggle');
+            if(!hasMovedRobot) {
+                const emotions = ['adv-happy', 'adv-sad', 'adv-excited', 'adv-idle'];
+                const rEmotion = emotions[Math.floor(Math.random() * emotions.length)];
+                robotEl.className = rEmotion;
+                setTimeout(() => { if(!window.isDraggingRobot) robotEl.className = 'adv-idle'; }, 2000);
+            } else {
+                robotEl.className = 'adv-idle';
+                currentTargetCard = null;
+            }
+        };
+        robotEl.addEventListener('mousedown', startDrag);
+        document.addEventListener('mousemove', moveDrag);
+        document.addEventListener('mouseup', endDrag);
+        robotEl.addEventListener('touchstart', startDrag, {passive: false});
+        document.addEventListener('touchmove', moveDrag, {passive: false});
+        document.addEventListener('touchend', endDrag);
+    }
+});
 </script>`;
 
 router.post('/api/log-error', (req, res) => { fs.appendFileSync('debug-logs.txt', '[FRONTEND BUG] ' + new Date().toLocaleString() + '\nDevice: ' + req.body.ua + '\nError: ' + req.body.msg + '\nFile: ' + req.body.url + ' | Line: ' + req.body.line + '\n---------------------------\n'); res.json({ s: true }); });
@@ -352,7 +455,7 @@ router.get('/', checkActive, async (req, res) => {
     '<div style="background:#f3f4f6; padding:15px; border-radius:8px; border:1px solid #e5e7eb; margin-bottom:12px;"><label style="font-size:0.8rem; color:#4b5563; margin-bottom:5px; display:block; font-weight:600;">Have a Promo/VIP Code?</label><div style="display:flex; gap:10px;"><input id="cpnCode" placeholder="Enter Code" class="form-input" style="margin:0;"><button type="button" onclick="applyCoupon()" class="btn-green" style="width:auto; padding:0 20px;">APPLY</button></div><p id="cpnMsg" style="font-size:0.85rem; margin-top:8px; margin-bottom:0; font-weight:bold;"></p></div>' +
     coinsBoxHTML +
     '<select name="pay" class="form-input"><option value="Cash">Cash / Pay at Counter</option>' + (config.onlinePaymentActive ? '<option value="Online">Online UPI</option>' : '') + '</select><h3 id="modalTotal" style="text-align:right; border-top:1px solid #e5e7eb; padding-top:15px; color:#111827;"></h3><button type="button" onclick="safeSubmit()" class="btn-primary">CONFIRM ORDER 🚀</button><button type="button" onclick="document.getElementById(\'orderModal\').style.display=\'none\'" style="background:none; border:none; color:#6b7280; margin-top:15px; width:100%; cursor:pointer; font-weight:600;">Cancel</button></form></div></div>' +
-    '<footer id="footer" class="footer"><div style="margin-bottom:15px;"><a href="/terms">Terms</a> | <a href="/refund">Refunds</a> | <a href="/privacy">Privacy</a></div><div style="margin-bottom:15px; font-size:1.1rem; color:#374151;"><i class="fa-solid fa-location-dot" style="color:#4f46e5;"></i> Hanumangarh Town</div><div style="margin: 20px 0;"><a href="tel:+919588896647" style="color:#10b981; font-size:2rem; margin:0 15px;"><i class="fa-solid fa-phone"></i></a><a href="https://wa.me/919588896647" style="color:#25D366; font-size:2rem; margin:0 15px;"><i class="fa-brands fa-whatsapp"></i></a><a href="https://instagram.com/karnicafe" style="color:#E1306C; font-size:2rem; margin:0 15px;"><i class="fa-brands fa-instagram"></i></a></div><div style="color:#6b7280;">© 2026 Karni Cafe. Crafted with <span style="color:#ef4444;">♥</span> by <a href="https://aman-bishnoi-wrold.oneapp.dev" style="color:#4f46e5; font-weight:bold;">Aman Bishnoi</a>.</div></footer><script>fee = feeConfig;</script></body></html>');
+    '<footer id="footer" class="footer"><div style="margin-bottom:15px;"><a href="/terms">Terms</a> | <a href="/refund">Refunds</a> | <a href="/privacy">Privacy</a></div><div style="margin-bottom:15px; font-size:1.1rem; color:#374151;"><i class="fa-solid fa-location-dot" style="color:#4f46e5;"></i> Hanumangarh Town</div><div style="margin: 20px 0;"><a href="tel:+919588896647" style="color:#10b981; font-size:2rem; margin:0 15px;"><i class="fa-solid fa-phone"></i></a><a href="https://wa.me/919588896647" style="color:#25D366; font-size:2rem; margin:0 15px;"><i class="fa-brands fa-whatsapp"></i></a><a href="https://instagram.com/karnicafe" style="color:#E1306C; font-size:2rem; margin:0 15px;"><i class="fa-brands fa-instagram"></i></a></div><div style="color:#6b7280;">© 2026 Karni Cafe. Crafted with <span style="color:#ef4444;">♥</span> by <a href="https://aman-bishnoi-wrold.oneapp.dev" style="color:#4f46e5; font-weight:bold;">Aman Bishnoi</a>.</div></footer><div id="advRobot" class="adv-idle"><svg viewBox="0 0 200 250" width="100%" height="100%"><defs><linearGradient id="bodyGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffffff" /><stop offset="100%" stop-color="#cbd5e1" /></linearGradient><linearGradient id="faceGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#312e81" /><stop offset="100%" stop-color="#1e1b4b" /></linearGradient><filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="6" flood-opacity="0.15" /></filter><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter></defs><g class="rb-leg-l" transform-origin="70 210"><rect x="60" y="210" width="12" height="30" rx="6" fill="#312e81" /><rect x="55" y="230" width="20" height="15" rx="5" fill="#1e293b" /></g><g class="rb-leg-r" transform-origin="140 210"><rect x="130" y="210" width="12" height="30" rx="6" fill="#312e81" /><rect x="125" y="230" width="20" height="15" rx="5" fill="#1e293b" /></g><g class="rb-arm-l" transform-origin="60 140"><path d="M 60 140 Q 20 180 40 210" fill="none" stroke="#312e81" stroke-width="12" stroke-linecap="round" /><rect x="15" y="190" width="40" height="50" rx="4" fill="#3b82f6" transform="rotate(-15 35 215)" /><line x1="25" y1="200" x2="45" y2="200" stroke="#fff" stroke-width="3" transform="rotate(-15 35 215)" /><line x1="25" y1="210" x2="40" y2="210" stroke="#fff" stroke-width="3" transform="rotate(-15 35 215)" /><circle cx="40" cy="210" r="8" fill="#cbd5e1" /></g><g class="rb-arm-r" transform-origin="140 140"><path d="M 140 140 Q 180 180 160 210" fill="none" stroke="#312e81" stroke-width="12" stroke-linecap="round" /><rect x="155" y="190" width="6" height="35" rx="3" fill="#fbbf24" transform="rotate(30 158 207)" /><polygon points="155,225 161,225 158,235" fill="#1e293b" transform="rotate(30 158 207)" /><circle cx="160" cy="210" r="8" fill="#cbd5e1" /></g><rect x="50" y="120" width="100" height="110" rx="40" fill="url(#bodyGrad)" filter="url(#shadow)" class="rb-body" /><g class="rb-body" transform="translate(100, 135)"><path d="M -15 -10 L -15 10 L 0 0 Z" fill="#fbbf24" /><path d="M 15 -10 L 15 10 L 0 0 Z" fill="#fbbf24" /><circle cx="0" cy="0" r="4" fill="#f59e0b" /></g><g class="rb-head"><rect x="95" y="10" width="10" height="30" fill="#94a3b8" /><rect x="60" y="5" width="80" height="25" rx="5" fill="#312e81" /><text x="100" y="22" fill="#fbbf24" font-size="12" font-family="sans-serif" font-weight="bold" text-anchor="middle">WELCOME</text><rect x="30" y="35" width="140" height="90" rx="40" fill="url(#bodyGrad)" filter="url(#shadow)" /><rect x="45" y="45" width="110" height="70" rx="25" fill="url(#faceGrad)" /><g class="rb-eyes" filter="url(#glow)"><rect x="65" y="65" width="14" height="22" rx="7" fill="#fbbf24" /><rect x="120" y="65" width="14" height="22" rx="7" fill="#fbbf24" /></g><path class="rb-mouth" filter="url(#glow)" /></g></svg></div><script>fee = feeConfig;</script></body></html>');
 });
 
 // --- ACCOUNT / PROFILE DASHBOARD ---
