@@ -7,6 +7,7 @@ const rateLimit = require('express-rate-limit');
 const { csrfMiddleware } = require('./security');
 
 const app = express();
+app.set('trust proxy', 1); // Trust the reverse proxy (Render) to allow secure session cookies over HTTPS
 
 // 🛡️ SECURITY SHIELD 1: HTTP Security Headers (CSP re-enabled with safe directives)
 app.use(helmet({
