@@ -821,7 +821,118 @@ router.post('/admin/hall-setup', isAdmin, async (req, res) => {
 
 router.post('/admin/update-passwords', isAdmin, async (req, res) => { const a = await Admin.findOne({password:req.body.adminKey}); if(a) { let updates = {}; if(req.body.newChef) updates.chefPassword = req.body.newChef; if(req.body.newDel) updates.deliveryPassword = req.body.newDel; await StoreSetting.findOneAndUpdate({appId:'karni_core'}, updates); if(req.body.newAdmin) { a.password = req.body.newAdmin; await a.save(); } res.redirect('/admin/settings'); } else res.send('<script>alert("Wrong Current Admin Password!"); window.location="/admin/settings";</script>'); });
 
-router.post('/admin/pdf', isAdmin, async (req, res) => { const a = await Admin.findOne({password:req.body.key}); if(!a) return res.send('Wrong Pass'); const resolved = await Order.find({workflow:'Resolved'}); const doc = new PDFDocument(); res.setHeader('Content-disposition', 'attachment; filename=Karni_Report.pdf'); res.setHeader('Content-type', 'application/pdf'); doc.pipe(res); doc.fontSize(20).text('KARNI CAFE REPORT', {align:'center'}); doc.moveDown(); resolved.forEach((o,i) => doc.fontSize(12).text((i+1)+'. '+o.orderId+' | ₹'+o.totalPrice)); doc.end(); });
+router.post('/admin/pdf', isAdmin, async (req, res) => { 
+    try {
+        const a = await Admin.findOne({password:req.body.key}); 
+        if(!a) return res.send('Wrong Pass'); 
+        
+        const resolved = await Order.find({workflow:'Resolved'}).sort({date: 1}); 
+        const doc = new PDFDocument({ margin: 50, size: 'A4', bufferPages: true }); 
+        
+        res.setHeader('Content-disposition', 'attachment; filename=Karni_Cafe_Financial_Report.pdf'); 
+        res.setHeader('Content-type', 'application/pdf'); 
+        doc.pipe(res); 
+        
+        let totalRevenue = 0, cashTotal = 0, onlineTotal = 0, dineInTotal = 0, deliveryTotal = 0;
+        resolved.forEach(o => {
+            let p = o.totalPrice || 0;
+            totalRevenue += p;
+            if(o.paymentMethod === 'Cash') cashTotal += p;
+            if(o.paymentMethod === 'Online') onlineTotal += p;
+            if(o.orderType === 'Cafe') dineInTotal += p;
+            if(o.orderType === 'Delivery') deliveryTotal += p;
+        });
+
+        const generateHeader = () => {
+            doc.font('Helvetica-Bold').fontSize(24).fillColor('#111827').text('KARNI CAFE', {align:'center'});
+            doc.font('Helvetica').fontSize(10).fillColor('#4b5563').text('Hanumangarh Town, Rajasthan', {align:'center'});
+            doc.moveDown(0.5);
+            doc.font('Helvetica-Bold').fontSize(16).fillColor('#4f46e5').text('FINANCIAL REPORT', {align:'center'});
+            doc.font('Helvetica').fontSize(10).fillColor('#6b7280').text('Generated on: ' + new Date().toLocaleString('en-IN'), {align:'center'});
+            doc.moveDown(1);
+            doc.moveTo(50, doc.y).lineTo(545, doc.y).lineWidth(1).strokeColor('#e5e7eb').stroke();
+            doc.moveDown(1);
+        };
+
+        generateHeader();
+
+        doc.font('Helvetica-Bold').fontSize(14).fillColor('#111827').text('Executive Summary');
+        doc.moveDown(0.5);
+        
+        let startY = doc.y;
+        doc.font('Helvetica-Bold').fontSize(10).fillColor('#4b5563');
+        doc.text(`Total Orders: ${resolved.length}`, 50, startY);
+        doc.text(`Gross Revenue: Rs. ${totalRevenue.toFixed(2)}`, 50, startY + 15);
+        
+        doc.text(`Cash Collection: Rs. ${cashTotal.toFixed(2)}`, 220, startY);
+        doc.text(`Online (UPI): Rs. ${onlineTotal.toFixed(2)}`, 220, startY + 15);
+        
+        doc.text(`Dine-in Sales: Rs. ${dineInTotal.toFixed(2)}`, 390, startY);
+        doc.text(`Delivery Sales: Rs. ${deliveryTotal.toFixed(2)}`, 390, startY + 15);
+        
+        doc.moveDown(2);
+        doc.moveTo(50, doc.y).lineTo(545, doc.y).strokeColor('#e5e7eb').stroke();
+        doc.moveDown(1);
+
+        doc.font('Helvetica-Bold').fontSize(10).fillColor('#111827');
+        let tableTop = doc.y;
+        doc.text('S.No', 50, tableTop);
+        doc.text('Order ID', 90, tableTop);
+        doc.text('Date', 190, tableTop);
+        doc.text('Type', 300, tableTop);
+        doc.text('Pay Mode', 380, tableTop);
+        doc.text('Amount', 470, tableTop, {width: 75, align: 'right'});
+        
+        doc.moveTo(50, tableTop + 15).lineTo(545, tableTop + 15).strokeColor('#000000').stroke();
+        
+        let y = tableTop + 25;
+        doc.font('Helvetica').fontSize(9).fillColor('#374151');
+        
+        resolved.forEach((o, i) => {
+            if (y > 750) {
+                doc.addPage();
+                generateHeader();
+                y = doc.y;
+                doc.font('Helvetica-Bold').fontSize(10).fillColor('#111827');
+                doc.text('S.No', 50, y);
+                doc.text('Order ID', 90, y);
+                doc.text('Date', 190, y);
+                doc.text('Type', 300, y);
+                doc.text('Pay Mode', 380, y);
+                doc.text('Amount', 470, y, {width: 75, align: 'right'});
+                doc.moveTo(50, y + 15).lineTo(545, y + 15).strokeColor('#000000').stroke();
+                y += 25;
+                doc.font('Helvetica').fontSize(9).fillColor('#374151');
+            }
+            
+            doc.text((i+1).toString(), 50, y);
+            doc.text(o.orderId, 90, y);
+            doc.text(new Date(o.date).toLocaleDateString('en-IN'), 190, y);
+            doc.text(o.orderType || 'Cafe', 300, y);
+            doc.text(o.paymentMethod || 'Cash', 380, y);
+            doc.text('Rs. ' + (o.totalPrice || 0).toFixed(2), 470, y, {width: 75, align: 'right'});
+            
+            doc.moveTo(50, y + 12).lineTo(545, y + 12).strokeColor('#f3f4f6').stroke();
+            y += 20;
+        });
+        
+        const pages = doc.bufferedPageRange();
+        for (let i = 0; i < pages.count; i++) {
+            doc.switchToPage(i);
+            doc.font('Helvetica').fontSize(8).fillColor('#9ca3af');
+            doc.text(
+                `Page ${i + 1} of ${pages.count} | Karni Cafe Automated System`,
+                50,
+                800,
+                { align: 'center', width: 495 }
+            );
+        }
+        doc.end(); 
+    } catch(err) {
+        console.error("PDF Gen Error: ", err);
+        res.status(500).send("Error generating report");
+    }
+});
 
 router.post('/admin/wipe', isAdmin, async (req, res) => { const a = await Admin.findOne({password:req.body.key}); if(a){ await Order.deleteMany({workflow:'Resolved'}); res.send('<script>alert("Wiped!"); window.location="/admin/settings";</script>');} else res.send('<script>alert("Wrong Admin Password!"); window.location="/admin/settings";</script>'); });
 

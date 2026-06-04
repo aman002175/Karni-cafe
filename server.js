@@ -144,6 +144,13 @@ passport.use(new GoogleStrategy({
     }
 }));
 
+app.get('/auth/google', (req, res, next) => {
+    console.log("=== OAUTH DEBUG ===");
+    console.log("Client ID used by Passport:", process.env.GOOGLE_CLIENT_ID);
+    console.log("===================");
+    next();
+}, passport.authenticate('google', { scope: ['profile', 'email'] }));
+
 const publicRoutes = require('./publicRoutes');
 const adminRoutes = require('./adminRoutes');
 const chefRoutes = require('./chefRoutes');
