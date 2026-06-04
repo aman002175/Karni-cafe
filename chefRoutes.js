@@ -1,0 +1,46 @@
+const express = require('express');
+const router = express.Router();
+const { StoreSetting, Order, sendPushNotification } = require('./database');
+
+const osScript = "<script src='https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js' defer></script><script>window.OneSignalDeferred = window.OneSignalDeferred || []; window.OneSignalDeferred.push(async function(OneSignal) { await OneSignal.init({ appId: 'e712d8a9-2801-4d45-807e-02f9d613661f', safari_web_id: 'web.onesignal.auto.504512c8-952a-4d80-9d02-48e16e3cc659', notifyButton: { enable: true } }); OneSignal.User.addTag('role', 'chef'); }); function promptPush() { window.OneSignalDeferred.push(function(OneSignal) { OneSignal.Notifications.requestPermission(); alert('Chef Notifications ON!'); }); }</script>";
+
+router.get('/kitchen', (req, res) => res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>body{font-family:sans-serif; background:#f9fafb; color:#111827; margin:0;}.form-input{width:100%; padding:12px; margin-bottom:15px; border-radius:8px; border:1px solid #d1d5db; background:#fff; color:#111827; box-sizing:border-box;}.btn{width:100%; padding:12px; background:#4f46e5; color:#fff; border:none; border-radius:8px; font-weight:bold; cursor:pointer; transition:0.2s;}.btn:hover{background:#3730a3;}</style></head><body style="display:flex; align-items:center; justify-content:center; height:100vh;"><form action="/chef/auth" method="POST" style="background:#fff; padding:30px; border-radius:12px; border:1px solid #e5e7eb; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); width:100%; max-width:320px;"><h2 style="color:#111827; margin-top:0; font-size:1.5rem; font-weight:700; text-align:center;">KITCHEN LOGIN</h2><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input type="password" name="p" placeholder="Chef Password" class="form-input" required><button class="btn">ENTER KITCHEN</button></form></body></html>'));
+router.post('/chef/auth', async (req, res) => { const c = await StoreSetting.findOne(); if(req.body.p === c.chefPassword) { req.session.c = true; res.redirect('/chef/dash'); } else res.redirect('/kitchen'); });
+
+router.get('/chef/dash', async (req, res) => {
+    if(!req.session.c) return res.redirect('/kitchen');
+    const o = await Order.find({workflow:'Chef'}).sort({ date: 1 });
+    let html = o.map(x => {
+        if(x.isCancelled) return '<div style="background:rgba(239,68,68,0.05); border:1px solid #ef4444; padding:20px; margin:15px; border-radius:12px;"><h2 style="color:#ef4444; margin-top:0; font-size:1.2rem; font-weight:700;">🚨 CANCELLED - STOP COOKING!</h2><b style="font-size:1.2rem; color:#111827;">#'+x.orderId+'</b><p style="color:#4f46e5; margin:5px 0;">Reason: '+x.cancelReason+'</p><form action="/chef/clear/'+x._id+'" method="POST" style="margin-top:15px;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button style="background:#ef4444; color:#fff; font-weight:bold; padding:12px; border:none; border-radius:8px; width:100%; cursor:pointer;">CLEAR FROM SCREEN</button></form></div>';
+        
+        let itemList = (x.items && x.items.length) ? x.items.map(i => '<div style="display:flex; justify-content:space-between; border-bottom:1px dashed #e5e7eb; padding:10px 0; color:#374151; font-size:1.1rem;"><span>'+i.name+'</span><b style="color:#4f46e5;">x'+i.qty+'</b></div>').join('') : '<p>No items found.</p>';
+        let locUI = x.tableNo.startsWith('http') ? '<a href="'+x.tableNo+'" target="_blank" style="color:#3b82f6; text-decoration:underline; font-weight:bold;"><i class="fa-solid fa-map-location-dot"></i> Open Map</a>' : 'Loc: ' + x.tableNo;
+        
+        let actionBtn = '';
+        if (x.trackingStatus === 'Confirmed' || x.trackingStatus === 'In Queue') {
+            actionBtn = '<form action="/chef/start/'+x._id+'" method="POST" style="margin:0;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button style="background:#4f46e5; color:#fff; font-weight:bold; padding:15px; border:none; border-radius:8px; width:100%; font-size:1.1rem; cursor:pointer; margin-top:15px;">START COOKING 🍳</button></form>';
+        } else {
+            actionBtn = '<form action="/chef/ready/'+x._id+'" method="POST" style="margin:0;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button style="background:#10b981; color:#fff; font-weight:bold; padding:15px; border:none; border-radius:8px; width:100%; font-size:1.1rem; cursor:pointer; margin-top:15px;">MARK READY ✅</button></form>';
+        }
+
+        return '<div style="background:#fff; padding:20px; margin:15px; border-radius:12px; border:1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.05);"><div style="display:flex; justify-content:space-between; border-bottom:1px solid #e5e7eb; padding-bottom:10px; margin-bottom:10px;"><b style="color:#4f46e5; font-size:1.4rem;">#'+x.orderId+'</b><span style="background:#3b82f6; color:#fff; padding:5px 10px; border-radius:5px; font-size:0.8rem; font-weight:bold;">'+x.orderType+' ('+x.trackingStatus+')</span></div><div style="margin-bottom:15px;">'+itemList+'</div><p style="color:#4b5563; font-size:0.9rem; margin-bottom:0;">'+locUI+'</p>'+actionBtn+'</div>';
+    }).join('');
+    res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="refresh" content="30"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"><style>body{background:#f9fafb; font-family:sans-serif; margin:0; color:#111827;}</style>' + osScript + '</head><body><div style="background:#fff; padding:15px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e5e7eb; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"><h2 style="color:#4f46e5; margin:0; font-weight:700;">Live Kitchen 👨‍🍳</h2><i class="fa-solid fa-bell" style="color:#1f2937; font-size:24px; cursor:pointer;" onclick="promptPush()"></i></div>' + (html||'<p style="color:#6b7280; text-align:center; margin-top:50px; font-weight:600;">No pending orders.</p>') + '</body></html>');
+});
+
+router.post('/chef/start/:id', async (req, res) => {
+    const o = await Order.findByIdAndUpdate(req.params.id, { trackingStatus: 'Cooking' });
+    sendPushNotification("🍳 Cooking Started", "Your order " + o.orderId + " is now being prepared.", "customer", o.phone);
+    res.redirect('/chef/dash');
+});
+
+router.post('/chef/ready/:id', async (req, res) => {
+    const o = await Order.findByIdAndUpdate(req.params.id, { workflow: 'Serving', trackingStatus: 'Ready' });
+    sendPushNotification("🛵 Parcel Ready!", "Pick up order: " + o.orderId, "delivery");
+    sendPushNotification("🍕 Food is Ready!", "Your order is prepared.", "customer", o.phone);
+    res.redirect('/chef/dash');
+});
+
+router.post('/chef/clear/:id', async (req, res) => { await Order.findByIdAndDelete(req.params.id); res.redirect('/chef/dash'); });
+
+module.exports = router;

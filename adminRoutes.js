@@ -1,0 +1,910 @@
+const express = require('express');
+const router = express.Router();
+const multer = require('multer');
+const cloudinary = require('cloudinary').v2;
+const { CloudinaryStorage } = require('multer-storage-cloudinary');
+const PDFDocument = require('pdfkit'); 
+const { StoreSetting, Category, Banner, MenuCard, MenuItem, Order, HallBooking, Customer, Admin, DeliveryBoy, sendPushNotification, verifyPassword, hashPassword, escapeHtml } = require('./database');
+
+cloudinary.config({ cloud_name: process.env.CLOUD_NAME, api_key: process.env.CLOUD_API_KEY, api_secret: process.env.CLOUD_API_SECRET });
+const storage = new CloudinaryStorage({ cloudinary: cloudinary, params: { folder: 'karni_cafe_v3', format: async (req, file) => 'jpeg', transformation: [{ width: 500, crop: 'limit', quality: 'auto' }] } });
+const upload = multer({ storage: storage });
+
+const ADMIN_URL  = process.env.SECRET_ADMIN_URL  || '/panda-x7';
+const ADMIN_AUTH = process.env.SECRET_ADMIN_AUTH || '/admin/login';
+
+const isAdmin = (req, res, next) => { if (req.session.isCafeAdmin) next(); else res.redirect(ADMIN_URL); };
+
+const head = '<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"><style>@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"); body { background:#f9fafb; color:#111827; font-family:"Poppins", sans-serif; margin:0; padding-bottom:50px; } .nav-bar { background:#ffffff; height:60px; display:flex; justify-content:space-between; align-items:center; padding:0 20px; border-bottom:1px solid #e5e7eb; position:sticky; top:0; z-index:100; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); } .side-menu { position:fixed; top:0; left:-100%; width:260px; height:100%; background:#ffffff; z-index:200; transition:0.3s; padding:60px 20px; box-sizing:border-box; border-right:1px solid #e5e7eb; overflow-y:auto; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); } .side-menu.active { left:0; } .side-menu a { display:flex; align-items:center; gap:10px; color:#374151; text-decoration:none; margin-bottom:20px; font-weight:600; font-size:1rem; transition:0.2s; } .side-menu a:hover { color:#4f46e5; } .card { background:#ffffff; padding:20px; border-radius:12px; margin:15px; border:1px solid #e5e7eb; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px 0 rgba(0, 0, 0, 0.03); } .form-input { width:100%; padding:12px; margin-bottom:10px; border-radius:8px; border:1px solid #d1d5db; background:#ffffff; color:#111827; box-sizing:border-box; font-family:inherit; transition:0.2s; } .form-input:focus { border-color:#4f46e5; outline:none; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); } .btn { background:#1f2937; color:#ffffff; border:none; padding:12px; border-radius:8px; font-weight:bold; width:100%; cursor:pointer; font-family:inherit; transition:0.2s; } .btn:hover { background:#111827; } .btn-red { background:#ef4444; color:#ffffff; border:none; padding:10px 14px; border-radius:8px; font-weight:bold; cursor:pointer; font-family:inherit; transition:0.2s; } .btn-red:hover { background:#dc2626; } .btn-green { background:#10b981; color:#ffffff; border:none; padding:10px 14px; border-radius:8px; font-weight:bold; cursor:pointer; font-family:inherit; transition:0.2s; } .btn-green:hover { background:#059669; }</style><script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script><script>window.OneSignalDeferred = window.OneSignalDeferred || []; window.OneSignalDeferred.push(async function(OneSignal) { await OneSignal.init({ appId: "e712d8a9-2801-4d45-807e-02f9d613661f", safari_web_id: "web.onesignal.auto.504512c8-952a-4d80-9d02-48e16e3cc659", notifyButton: { enable: true } }); OneSignal.User.addTag("role", "admin"); }); function promptPush() { window.OneSignalDeferred.push(function(OneSignal) { OneSignal.Notifications.requestPermission(); alert("Admin Notifications ON!"); }); }</script></head><body>';
+const nav = '<div class="nav-bar"><div onclick="document.getElementById(\'sm\').classList.toggle(\'active\')" style="color:#1f2937; font-size:24px; cursor:pointer;"><i class="fa-solid fa-bars"></i></div><b style="color:#4f46e5; font-size:1.5rem; font-family:inherit; font-weight:700;">CAFE CONTROL</b><div><i class="fa-solid fa-bell" style="color:#1f2937; font-size:20px; cursor:pointer;" onclick="promptPush()"></i></div></div><div id="sm" class="side-menu"><div onclick="document.getElementById(\'sm\').classList.remove(\'active\')" style="color:#1f2937; font-size:30px; text-align:right; margin-bottom:20px; cursor:pointer;">×</div><a href="/admin/orders"><i class="fa-solid fa-bell" style="color:#f1c40f;"></i> Live Orders</a><a href="/admin/confirm"><i class="fa-solid fa-check-double" style="color:#10b981;"></i> Confirm Orders</a><a href="/admin/history"><i class="fa-solid fa-clock-rotate-left" style="color:#6b7280;"></i> Order History</a><a href="/admin/categories"><i class="fa-solid fa-folder" style="color:#f1c40f;"></i> Categories</a><a href="/admin/inventory"><i class="fa-solid fa-box" style="color:#d35400;"></i> Manage Stock</a><a href="/admin/marketing"><i class="fa-solid fa-bullhorn" style="color:#e67e22;"></i> Marketing & VIP</a><a href="/admin/halls"><i class="fa-solid fa-champagne-glasses" style="color:#9b59b6;"></i> Hall Approvals</a><a href="/admin/disputes"><i class="fa-solid fa-triangle-exclamation" style="color:#e74c3c;"></i> Disputes</a><a href="/admin/loyalty"><i class="fa-solid fa-coins" style="color:#f1c40f;"></i> Loyalty Rewards</a><a href="/admin/delivery-boys"><i class="fa-solid fa-motorcycle" style="color:#10b981;"></i> Delivery Boys</a><a href="/admin/analytics"><i class="fa-solid fa-chart-line" style="color:#3b82f6;"></i> Analytics</a><a href="/admin/settings"><i class="fa-solid fa-gear" style="color:#6b7280;"></i> Settings</a><a href="/logout"><i class="fa-solid fa-door-open" style="color:#e74c3c;"></i> Logout</a></div>';
+
+
+router.get(ADMIN_URL, (req, res) => res.send(
+  head +
+  '<div style="display:flex; height:100vh; align-items:center; justify-content:center;">' +
+  '<form action="' + ADMIN_AUTH + '" method="POST" class="card" style="width:90%; max-width:350px; background:#ffffff; border:1px solid #e5e7eb; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);">' +
+  '<input type="hidden" name="_csrf" value="' + req.csrfToken() + '">' +
+  '<h2 style="color:#4f46e5; text-align:center; font-size:1.8rem; font-weight:700; margin-top:0; margin-bottom:20px;">SECURE LOGIN</h2>' +
+  '<input name="u" placeholder="Admin Username" class="form-input" required>' +
+  '<input type="password" name="p" placeholder="Admin Password" class="form-input" required>' +
+  '<button class="btn">ENTER</button>' +
+  '</form>' +
+  '</div></body></html>'
+));
+router.post(ADMIN_AUTH, async (req, res) => { try { const a = await Admin.findOne({username: req.body.u}); if(a && verifyPassword(req.body.p, a.password)){ req.session.isCafeAdmin=true; res.redirect('/admin/orders'); } else { res.redirect(ADMIN_URL); } } catch(e){ console.error('Login error:', e); res.redirect(ADMIN_URL); } });
+
+router.get('/admin/orders', isAdmin, async (req, res) => {
+    const orders = await Order.find({ workflow: 'Admin' });
+    let html = orders.map(o => {
+        let locUI = o.tableNo.startsWith('http')
+            ? '<a href="'+o.tableNo+'" target="_blank" style="color:#3b82f6; text-decoration:underline; font-weight:bold;"><i class="fa-solid fa-map-location-dot"></i> Open Map</a>'
+            : 'Loc: ' + o.tableNo;
+
+        return '<div class="card"><div style="display:flex; justify-content:space-between; color:#6b7280; font-size:0.8rem;"><span>'+o.orderId+'</span></div><h3 style="margin:5px 0;">'+o.customerName+' ('+o.phone+')</h3><p style="margin:5px 0; color:#4b5563;">'+locUI+'</p><div style="background:#f3f4f6; padding:10px; border-radius:8px; margin-bottom:10px; color:#374151; border:1px solid #e5e7eb;">'+o.items.map(i=>i.name+' x'+i.qty).join('<br>')+'</div><div style="display:flex; justify-content:space-between; align-items:center;"><b style="color:#111827; font-size:1.2rem;">₹'+o.totalPrice+'</b><div style="display:flex; gap:10px;">' +
+            '<form action="/admin/cancel/'+o._id+'" method="POST" id="cf-'+o._id+'" style="margin:0;">' +
+                '<input type="hidden" name="_csrf" value="'+req.csrfToken()+'">' +
+                '<input type="hidden" name="reason" id="cr-'+o._id+'">' +
+                '<button type="button" class="btn-red" onclick="let r=prompt(\'Cancellation Reason:\'); if(r){document.getElementById(\'cr-'+o._id+'\').value=r; document.getElementById(\'cf-'+o._id+'\').submit();}">X Cancel</button>' +
+            '</form>' +
+            '<form action="/admin/push/'+o._id+'" method="POST" style="margin:0;">' +
+                '<input type="hidden" name="_csrf" value="'+req.csrfToken()+'">' +
+                '<button class="btn-green">Chef 👨‍🍳</button>' +
+            '</form>' +
+            '</div></div></div></div>';
+    }).join('');
+
+    res.send(head + nav + '<h2 style="padding:0 20px;">Live Inquiries</h2>' + (html || '<p style="padding:0 20px; color:#666;">No new orders.</p>') + '</body></html>');
+});
+router.post('/admin/push/:id', isAdmin, async (req, res) => { const o = await Order.findByIdAndUpdate(req.params.id, {workflow:'Chef', trackingStatus:'Confirmed'}); sendPushNotification("👨‍🍳 Start Cooking!", "Order ID: " + o.orderId, "chef"); res.redirect('/admin/orders'); });
+router.post('/admin/cancel/:id', isAdmin, async (req, res) => { const o = await Order.findByIdAndUpdate(req.params.id, {isCancelled:true, trackingStatus:'Cancelled', cancelReason:'Admin: '+req.body.reason}); sendPushNotification("❌ Order Cancelled", "Reason: " + req.body.reason, "customer", o.phone); sendPushNotification("🚨 STOP COOKING", "Order " + o.orderId + " Cancelled!", "chef"); res.redirect('/admin/orders'); });
+
+router.get('/admin/confirm', isAdmin, async (req, res) => {
+    const orders = await Order.find({workflow:'Delivered'});
+    let html = orders.map(o => '<div class="card"><b>'+o.orderId+'</b> | '+o.customerName+'<br>₹'+o.totalPrice+'<form action="/admin/resolve/'+o._id+'" method="POST" style="margin-top:10px;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button class="btn-green" style="width:100%;">FINAL CONFIRM ✅</button></form></div>').join('');
+    res.send(head + nav + '<h2 style="padding:0 20px;">Pending Confirmations</h2>' + (html || '<p style="padding:0 20px; color:#666;">Clean.</p>') + '</body></html>');
+});
+router.post('/admin/resolve/:id', isAdmin, async (req, res) => {
+    const o = await Order.findByIdAndUpdate(req.params.id, {workflow:'Resolved', trackingStatus:'Completed'});
+    if (o) {
+        const config = await StoreSetting.findOne({ appId: 'karni_core' });
+        const rewardPercent = config.coinRewardPercent !== undefined ? config.coinRewardPercent : 5;
+        let coinsEarned = Math.round(o.totalPrice * (rewardPercent / 100));
+        if (coinsEarned > 0) {
+            await Customer.updateOne({ phone: o.phone }, { $inc: { coins: coinsEarned } });
+        }
+    }
+    res.redirect('/admin/confirm');
+});
+
+router.get('/admin/history', isAdmin, async (req, res) => {
+    try {
+        const q = req.query.q ? req.query.q.trim() : '';
+        let queryObj = {
+            $or: [
+                { workflow: 'Resolved' },
+                { isCancelled: true },
+                { trackingStatus: 'Cancelled' }
+            ]
+        };
+
+        if (q) {
+            queryObj = {
+                $and: [
+                    queryObj,
+                    {
+                        $or: [
+                            { orderId: new RegExp(q, 'i') },
+                            { customerName: new RegExp(q, 'i') },
+                            { phone: new RegExp(q, 'i') }
+                        ]
+                    }
+                ]
+            };
+        }
+
+        const orders = await Order.find(queryObj).sort({ date: -1 }).limit(100);
+
+        let orderCards = orders.map(o => {
+            let statusColor = '#10b981'; 
+            let statusText = 'Completed';
+            if (o.isCancelled) {
+                statusColor = '#ef4444'; 
+                statusText = 'Cancelled';
+            }
+
+            let itemsList = o.items.map(i => `${i.name} x${i.qty}`).join('<br>');
+            let dateStr = new Date(o.date).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+
+            let cancelReasonHTML = o.cancelReason ? `<p style="margin:5px 0 0; color:#ef4444; font-size:0.9rem;"><b>Cancel Reason:</b> ${o.cancelReason}</p>` : '';
+
+            return `
+            <div class="card" style="border-left: 4px solid ${statusColor}; margin-bottom: 15px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <div>
+                        <span style="color:#6b7280; font-size:0.85rem;">ID: ${o.orderId}</span>
+                        <h3 style="margin:5px 0; color:#111827;">${o.customerName} (${o.phone})</h3>
+                    </div>
+                    <span style="background:${statusColor}; color:#ffffff; padding:4px 10px; border-radius:20px; font-size:0.75rem; font-weight:bold;">${statusText}</span>
+                </div>
+                <div style="background:#f3f4f6; padding:12px; border-radius:8px; margin:10px 0; color:#374151; font-size:0.95rem;">
+                    <b>Items:</b><br>${itemsList}
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.9rem; color:#4b5563;">
+                    <span><b>Date:</b> ${dateStr}</span>
+                    <b style="font-size:1.1rem; color:#111827;">₹${o.totalPrice}</b>
+                </div>
+                ${cancelReasonHTML}
+            </div>`;
+        }).join('');
+
+        let searchForm = `
+        <div class="card" style="margin-bottom: 15px;">
+            <form method="GET" action="/admin/history" style="display:flex; gap:10px; margin:0;">
+                <input name="q" value="${escapeHtml(q)}" placeholder="Search by Order ID, Name, or Phone..." class="form-input" style="margin:0; flex:1;">
+                <button class="btn" style="width:auto; padding:0 25px;">Search</button>
+            </form>
+        </div>`;
+
+        res.send(head + nav + '<div style="padding:0 20px;"><h2>Order History (Completed & Cancelled)</h2>' + searchForm + (orderCards || '<p style="padding:20px; text-align:center; color:#6b7280;">No orders found in history.</p>') + '</div></body></html>');
+    } catch(err) {
+        console.error('History fetch error:', err);
+        res.status(500).send('Server error');
+    }
+});
+
+router.get('/admin/categories', isAdmin, async (req, res) => {
+    const cats = await Category.find();
+    let html = cats.map(c => '<div class="card" style="display:flex; justify-content:space-between; align-items:center;"><b>'+c.name+'</b><div style="display:flex; gap:10px;">' +
+        '<form action="/admin/edit-cat/'+c._id+'" method="POST" id="ec-'+c._id+'" style="margin:0;">' +
+            '<input type="hidden" name="_csrf" value="'+req.csrfToken()+'">' +
+            '<input type="hidden" name="newName" id="ec-val-'+c._id+'">' +
+            '<button type="button" class="btn" style="background:#f1c40f; padding:10px; width:45px;" onclick="let n=prompt(\'Edit Category Name:\', \''+c.name+'\'); if(n){document.getElementById(\'ec-val-'+c._id+'\').value=n; document.getElementById(\'ec-'+c._id+'\').submit();}">✏️</button>' +
+        '</form>' +
+        '<form action="/admin/del-cat/'+c._id+'" method="POST" style="margin:0;">' +
+            '<input type="hidden" name="_csrf" value="'+req.csrfToken()+'">' +
+            '<button class="btn-red" style="padding:10px; width:45px;">🗑️</button>' +
+        '</form>' +
+        '</div></div>'
+    ).join('');
+    res.send(head + nav + '<div style="padding:20px;"><h2>Categories</h2>' +
+        '<form action="/admin/add-cat" method="POST" class="card">' +
+            '<input type="hidden" name="_csrf" value="'+req.csrfToken()+'">' +
+            '<input name="name" placeholder="New Category Name" class="form-input" required>' +
+            '<button class="btn">+ Add Category</button>' +
+        '</form>' +
+        html +
+        '</div></body></html>');
+});
+router.post('/admin/add-cat', isAdmin, async(req,res)=>{await new Category({name:req.body.name}).save(); res.redirect('/admin/categories');});
+router.post('/admin/del-cat/:id', isAdmin, async (req, res) => { await Category.findByIdAndDelete(req.params.id); res.redirect('/admin/categories'); });
+router.post('/admin/edit-cat/:id', isAdmin, async (req, res) => { const oldCat = await Category.findById(req.params.id); if(oldCat && req.body.newName) { await MenuItem.updateMany({category: oldCat.name}, {category: req.body.newName}); oldCat.name = req.body.newName; await oldCat.save(); } res.redirect('/admin/categories'); });
+
+router.get('/admin/inventory', isAdmin, async (req, res) => {
+    const items = await MenuItem.find(); const cats = await Category.find();
+    let html = items.map(i => {
+        let avgRating = i.ratingCount > 0 ? (i.ratingSum / i.ratingCount).toFixed(1) : 'No reviews';
+        let starsStr = i.ratingCount > 0 ? `⭐️ ${avgRating} (${i.ratingCount} reviews)` : 'No reviews yet';
+        return '<div class="card"><div style="display:flex; align-items:center; gap:15px;"><img src="'+(i.img||'')+'" style="width:60px; height:60px; border-radius:8px; object-fit:cover; border:1px solid #e5e7eb;"><div style="flex:1;"><b>'+i.name+'</b><br><small style="color:#6b7280;">₹'+i.price+' | '+i.category+'</small><br><small style="color:#888;">Rating: '+starsStr+'</small><br><small style="color:#888;">'+(i.desc||'')+'</small></div><form action="/admin/del-item/'+i._id+'" method="POST" style="margin:0;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button class="btn-red" style="padding:10px; width:45px;">🗑️</button></form></div></div>';
+    }).join('');
+    res.send(head + nav + '<div style="padding:20px;"><h2>Stock Management</h2>' +
+        '<form action="/admin/add-item" method="POST" enctype="multipart/form-data" class="card">' +
+            '<input type="hidden" name="_csrf" value="'+req.csrfToken()+'">' +
+            '<input name="name" placeholder="Item Name" class="form-input" required>' +
+            '<input name="desc" placeholder="Description (Optional)" class="form-input">' +
+            '<input type="number" name="price" placeholder="Base Price" class="form-input" required>' +
+            '<select name="category" class="form-input">'+cats.map(c=>'<option>'+c.name+'</option>').join('')+'</select>' +
+            '<div style="display:flex; gap:5px;">' +
+                '<input type="number" name="pS" placeholder="Small ₹" class="form-input">' +
+                '<input type="number" name="pM" placeholder="Med ₹" class="form-input">' +
+                '<input type="number" name="pL" placeholder="Large ₹" class="form-input">' +
+            '</div>' +
+            '<input type="file" name="image" class="form-input" style="background:none; padding:0;">' +
+            '<button class="btn">+ Add Item</button>' +
+        '</form>' +
+        html +
+        '</div></body></html>');
+});
+router.post('/admin/add-item', isAdmin, upload.single('image'), async (req, res) => { let img = req.file ? req.file.path : ''; await new MenuItem({ name:req.body.name, desc:req.body.desc, price:req.body.price, priceS:req.body.pS||0, priceM:req.body.pM||0, priceL:req.body.pL||0, category:req.body.category, img }).save(); res.redirect('/admin/inventory'); });
+router.post('/admin/del-item/:id', isAdmin, async (req, res) => { await MenuItem.findByIdAndDelete(req.params.id); res.redirect('/admin/inventory'); });
+
+router.get('/admin/marketing', isAdmin, async (req, res) => {
+    const c = await StoreSetting.findOne({appId:'karni_core'}); const banners = await Banner.find();
+    let bHtml = banners.map(b => '<div class="card"><b>'+b.title+'</b><p style="color:#4b5563; font-size:0.9rem;">'+b.subtitle+'</p><form action="/admin/del-banner/'+b._id+'" method="POST" style="margin:0;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button class="btn-red">🗑️ Delete Banner</button></form></div>').join('');
+    const vips = await Customer.find({ totalOrders: { $gte: c.loyaltyThreshold } });
+    let vipHtml = vips.map(v => '<div style="border-bottom:1px solid #e5e7eb; padding:10px 0;"><b>'+v.phone+'</b><br><small style="color:#6b7280;">'+v.name+' | Orders: '+v.totalOrders+'</small></div>').join('');
+    res.send(head + nav + '<div style="padding:20px;"><h2>📢 Marketing Central</h2>' +
+        '<div class="card" style="border-left:5px solid #9b59b6;"><h3 style="color:#9b59b6; margin-top:0;">🔔 Push Custom Alert</h3><form action="/admin/custom-push" method="POST"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input name="t" placeholder="Notification Title" class="form-input" required><input name="m" placeholder="Notification Message" class="form-input" required><button class="btn" style="background:#9b59b6; color:#fff;">BLAST TO ALL 🚀</button></form></div>' +
+        '<div class="card" style="border-left:5px solid #2ecc71;"><h3 style="color:#10b981; margin-top:0;">🏷️ Normal Coupon (For All Customers)</h3><form action="/admin/normal-coupon" method="POST"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><label style="font-size:0.8rem; color:#4b5563;">Coupon Code (e.g. WELCOME50)</label><input name="code" value="'+c.couponCode+'" class="form-input" required><label style="font-size:0.8rem; color:#4b5563;">Discount Amount (₹)</label><input type="number" name="disc" value="'+c.couponDiscount+'" class="form-input" required><label style="font-size:0.8rem; color:#4b5563;">Minimum Order Value (₹)</label><input type="number" name="minVal" value="'+c.minOrderValue+'" class="form-input" required><button class="btn" style="background:#2ecc71; color:#000;">SAVE NORMAL COUPON</button></form></div>' +
+        '<div class="card" style="border-left:5px solid #e74c3c;"><h3 style="color:#e74c3c; margin-top:0;">🚫 Spam Control</h3><form action="/admin/spam" method="POST"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><label style="font-size:0.8rem; color:#4b5563;">Cancellations to Block</label><input type="number" name="th" value="'+c.spamBlockThreshold+'" class="form-input"><label style="font-size:0.8rem; color:#4b5563;">Block Duration (Hours)</label><input type="number" name="dur" value="'+c.spamBlockDurationHours+'" class="form-input"><button class="btn-red">SAVE LOGIC</button></form></div>' +
+        '<div class="card" style="border-left:5px solid #f1c40f;"><h3 style="color:#f1c40f; margin-top:0;">👑 VIP Program & List</h3><div style="background:#f9fafb; max-height:150px; overflow-y:auto; padding:10px; border-radius:8px; margin-bottom:15px; border:1px solid #e5e7eb; color:#111827;">'+(vipHtml||'<p style="color:#666; font-size:0.8rem;">No VIPs yet.</p>')+'</div><form action="/admin/vip" method="POST"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input type="number" name="th" value="'+c.loyaltyThreshold+'" class="form-input" placeholder="Orders needed"><input name="code" value="'+c.loyalCouponCode+'" class="form-input"><input type="number" name="disc" value="'+c.loyalCouponDiscount+'" class="form-input"><button class="btn" style="background:#f1c40f; color:#000;">SAVE VIP LOGIC</button></form></div>' +
+        '<div class="card" style="border-left:5px solid #3498db;"><h3 style="color:#3b82f6; margin-top:0;">🖼️ App Offer Banners</h3><form action="/admin/add-banner" method="POST"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input name="t" placeholder="Title" class="form-input" required><input name="s" placeholder="Subtitle" class="form-input" required><button class="btn" style="background:#3498db; color:#fff;">+ Add Banner</button></form>'+bHtml+'</div>' +
+    '</div></body></html>');
+});
+router.post('/admin/custom-push', isAdmin, async (req, res) => { sendPushNotification(req.body.t, req.body.m, "all"); res.redirect('/admin/marketing'); });
+router.post('/admin/spam', isAdmin, async (req, res) => { await StoreSetting.findOneAndUpdate({appId:'karni_core'}, {spamBlockThreshold:req.body.th, spamBlockDurationHours:req.body.dur}); res.redirect('/admin/marketing'); });
+router.post('/admin/vip', isAdmin, async (req, res) => { await StoreSetting.findOneAndUpdate({appId:'karni_core'}, {loyaltyThreshold:req.body.th, loyalCouponCode:req.body.code, loyalCouponDiscount:req.body.disc}); res.redirect('/admin/marketing'); });
+router.post('/admin/normal-coupon', isAdmin, async (req, res) => { await StoreSetting.findOneAndUpdate({appId:'karni_core'}, {couponCode:req.body.code.toUpperCase(), couponDiscount:req.body.disc, minOrderValue:req.body.minVal}); res.redirect('/admin/marketing'); });
+router.post('/admin/add-banner', isAdmin, async (req, res) => { await new Banner({title:req.body.t, subtitle:req.body.s}).save(); res.redirect('/admin/marketing'); });
+router.post('/admin/del-banner/:id', isAdmin, async (req, res) => { await Banner.findByIdAndDelete(req.params.id); res.redirect('/admin/marketing'); });
+
+router.get('/admin/halls', isAdmin, async (req, res) => {
+    const requests = await HallBooking.find({status:'Pending'});
+    let html = requests.map(b => '<div class="card"><b>'+b.bookingId+'</b><br>'+b.customerName+' ('+b.phone+')<br>Slot: '+b.date+' '+b.slot+'<form action="/admin/hall-decide/'+b._id+'" method="POST" style="margin-top:10px;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input name="msg" placeholder="Message to customer" class="form-input" required><div style="display:flex; gap:10px;"><button name="st" value="Approved" class="btn-green" style="flex:1;">Approve</button><button name="st" value="Rejected" class="btn-red" style="flex:1;">Reject</button></div></form><a href="https://wa.me/91'+b.phone+'?text=Your%20Hall%20Booking%20'+b.bookingId+'%20has%20been%20updated!" target="_blank" style="display:block; text-align:center; background:#25D366; color:#fff; padding:10px; border-radius:8px; text-decoration:none; margin-top:10px; font-weight:bold;">Message via WA</a></div>').join('');
+    res.send(head + nav + '<h2 style="padding:0 20px;">Hall Approvals</h2>' + (html || '<p style="padding:0 20px;">No requests.</p>') + '</body></html>');
+});
+router.post('/admin/hall-decide/:id', isAdmin, async (req, res) => { const b = await HallBooking.findByIdAndUpdate(req.params.id, {status:req.body.st, adminMessage:req.body.msg}); sendPushNotification("🎪 Hall Booking Status", "Your booking is " + req.body.st, "customer", b.phone); res.redirect('/admin/halls'); });
+
+router.get('/admin/disputes', isAdmin, async (req, res) => {
+    const disputes = await Order.find({ disputeStatus: { $ne: 'None' }, disputeReason: { $exists: true, $ne: '' } }).sort({ date: -1 });
+    let html = disputes.map(o => {
+        let itemsStr = o.items.map(i => `${i.name} x${i.qty}`).join(', ');
+        let resolveBtn = o.disputeStatus === 'Opened'
+            ? `<form action="/admin/disputes/${o._id}/resolve" method="POST" style="margin:10px 0 0 0;">
+                <input type="hidden" name="_csrf" value="${req.csrfToken()}">
+                <button class="btn-green" style="width:100%;">Resolve & Notify Customer ✅</button>
+               </form>`
+            : `<span style="color:#10b981; font-weight:bold; font-size:0.9rem;"><i class="fa-solid fa-check-circle"></i> Resolved</span>`;
+            
+        return `<div class="card" style="border-left:5px solid #e74c3c;">
+            <div style="display:flex; justify-content:space-between; color:#6b7280; font-size:0.8rem;">
+                <span>ID: ${o.orderId}</span>
+                <span>Date: ${new Date(o.date).toLocaleString()}</span>
+            </div>
+            <h3 style="margin:5px 0;">Customer: ${o.customerName} (${o.phone})</h3>
+            <p style="margin:5px 0; color:#ff4d4d; background:rgba(231,76,60,0.1); padding:10px; border-radius:6px; border:1px solid rgba(231,76,60,0.2);">
+                <strong>Dispute Reason:</strong> ${o.disputeReason}
+            </p>
+            <p style="margin:5px 0; color:#4b5563;"><strong>Order Items:</strong> ${itemsStr}</p>
+            <p style="margin:5px 0; color:#111827;"><strong>Total Price:</strong> ₹${o.totalPrice}</p>
+            ${resolveBtn}
+        </div>`;
+    }).join('');
+    res.send(head + nav + '<h2 style="padding:0 20px;">Customer Disputes</h2>' + (html || '<p style="padding:0 20px; color:#666;">No customer disputes reported.</p>') + '</body></html>');
+});
+
+router.post('/admin/disputes/:id/resolve', isAdmin, async (req, res) => {
+    const o = await Order.findByIdAndUpdate(req.params.id, { disputeStatus: 'Resolved', workflow: 'Resolved' });
+    if(o) {
+        sendPushNotification("✅ Dispute Resolved", "Your dispute request has been resolved.", "customer", o.phone);
+    }
+    res.redirect('/admin/disputes');
+});
+
+router.get('/admin/loyalty', isAdmin, async (req, res) => {
+    const config = await StoreSetting.findOne({ appId: 'karni_core' });
+    const customers = await Customer.find({}).sort({ totalOrders: -1 });
+    
+    let totalDistributed = 0;
+    let totalRedeemed = 0;
+    let redeemedCount = 0;
+    
+    customers.forEach(c => {
+        totalDistributed += (c.coins || 0) + (c.coinsRedeemed || 0);
+        totalRedeemed += (c.coinsRedeemed || 0);
+        if ((c.coinsRedeemed || 0) > 0) redeemedCount++;
+    });
+    
+    let customersListHtml = customers.map(c => {
+        return `<tr style="border-bottom: 1px solid #e5e7eb; text-align: left;">
+            <td style="padding: 10px;">${c.name || 'N/A'}</td>
+            <td style="padding: 10px;">${c.phone || 'N/A'}</td>
+            <td style="padding: 10px; color: #4f46e5; font-weight: bold;">🪙 ${c.coins || 0}</td>
+            <td style="padding: 10px; color: #10b981; font-weight: bold;">🪙 ${c.coinsRedeemed || 0}</td>
+            <td style="padding: 10px; color: #111827;">${c.totalOrders || 0}</td>
+        </tr>`;
+    }).join('');
+
+    let bodyHTML = `
+    <div style="padding: 20px;">
+        <h2 style="font-family:'Bebas Neue'; font-size: 2.5rem; color: #111827; margin-bottom: 20px;">🪙 Karni Coins Loyalty Analytics</h2>
+        
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin-bottom: 30px;">
+            <div class="card" style="margin: 0; border-left: 5px solid #4f46e5; background: #ffffff;">
+                <span style="font-size: 0.85rem; color: #4b5563;">Total Coins Distributed</span>
+                <h1 style="color: #4f46e5; font-family:'Bebas Neue'; margin: 5px 0 0; font-size: 2.2rem;">🪙 ${totalDistributed}</h1>
+            </div>
+            
+            <div class="card" style="margin: 0; border-left: 5px solid #10b981; background: #ffffff;">
+                <span style="font-size: 0.85rem; color: #4b5563;">Total Coins Redeemed</span>
+                <h1 style="color: #10b981; font-family:'Bebas Neue'; margin: 5px 0 0; font-size: 2.2rem;">🪙 ${totalRedeemed}</h1>
+            </div>
+
+            <div class="card" style="margin: 0; border-left: 5px solid #ef4444; background: #ffffff;">
+                <span style="font-size: 0.85rem; color: #4b5563;">Total Cost (Discounts Given)</span>
+                <h1 style="color: #ef4444; font-family:'Bebas Neue'; margin: 5px 0 0; font-size: 2.2rem;">₹${totalRedeemed}</h1>
+            </div>
+
+            <div class="card" style="margin: 0; border-left: 5px solid #3b82f6; background: #ffffff;">
+                <span style="font-size: 0.85rem; color: #4b5563;">Loyal Customers Engaged</span>
+                <h1 style="color: #3b82f6; font-family:'Bebas Neue'; margin: 5px 0 0; font-size: 2.2rem;">${redeemedCount} Users</h1>
+            </div>
+        </div>
+
+        <div class="card" style="margin: 0 0 30px 0; background: #ffffff; border-left: 5px solid #9b59b6;">
+            <h3 style="color:#9b59b6; margin-top:0; font-family:'Bebas Neue'; font-size: 1.5rem; margin-bottom:10px;">⚙️ Current Rewards Configurations</h3>
+            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:15px; font-size:0.9rem; color:#374151;">
+                <div>Reward Percentage: <b>${config.coinRewardPercent || 5}%</b></div>
+                <div>Min Coins to Redeem: <b>🪙 ${config.coinRedeemThreshold || 100}</b></div>
+                <div>Min Order Value to Redeem: <b>₹${config.coinMinOrderValue || 100}</b></div>
+            </div>
+            <a href="/admin/settings" style="display:inline-block; color:#4f46e5; font-weight:bold; font-size:0.85rem; margin-top:15px; text-decoration:none;"><i class="fa-solid fa-gear"></i> Change Configurations in Settings</a>
+        </div>
+
+        <div class="card" style="margin: 0; background: #ffffff; padding: 20px; overflow-x: auto;">
+            <h3 style="color:#111827; margin-top:0; font-family:'Bebas Neue'; font-size: 1.6rem; margin-bottom:15px;">👤 Loyalty Customers Ledger</h3>
+            <table style="width: 100%; border-collapse: collapse; min-width: 500px;">
+                <thead>
+                    <tr style="border-bottom: 2px solid #e5e7eb; text-align: left; font-size: 0.9rem; color: #4b5563;">
+                        <th style="padding: 10px;">Name</th>
+                        <th style="padding: 10px;">WhatsApp No</th>
+                        <th style="padding: 10px;">Current Balance</th>
+                        <th style="padding: 10px;">Total Redeemed</th>
+                        <th style="padding: 10px;">Total Orders</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${customersListHtml || 'tr style="text-align: center;"><td colspan="5" style="padding: 20px; color:#6b7280;">No loyalty records found.</td></tr>'}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    `;
+    
+    res.send(head + nav + bodyHTML + '</body></html>');
+});
+
+router.get('/admin/analytics', isAdmin, async (req, res) => { 
+    const c = await StoreSetting.findOne(); 
+    const o = await Order.find(); 
+    const menuItems = await MenuItem.find();
+    let rev = 0; 
+    
+    // Hour slots mapping (0 to 23 hours)
+    let hourlyCounts = Array(24).fill(0);
+    let itemPopularity = {};
+    
+    o.forEach(x => { 
+        if(x.workflow==='Resolved') {
+            rev += x.totalPrice; 
+        }
+        if (x.date) {
+            let hour = new Date(x.date).getHours();
+            hourlyCounts[hour] = (hourlyCounts[hour] || 0) + 1;
+        }
+        if (x.items) {
+            x.items.forEach(it => {
+                itemPopularity[it.name] = (itemPopularity[it.name] || 0) + it.qty;
+            });
+        }
+    });
+
+    // Peak Hour Extraction
+    let peakHour = 0;
+    let maxHourOrders = 0;
+    for(let h=0; h<24; h++) {
+        if(hourlyCounts[h] > maxHourOrders) {
+            maxHourOrders = hourlyCounts[h];
+            peakHour = h;
+        }
+    }
+
+    // Top Selling Items Sort
+    let sortedItems = Object.keys(itemPopularity).map(k => {
+        return { name: k, qty: itemPopularity[k] };
+    }).sort((a,b) => b.qty - a.qty).slice(0, 3);
+
+    // Order Status Breakdown
+    let cancelledCount = o.filter(x => x.isCancelled).length;
+    let resolvedCount = o.filter(x => x.workflow === 'Resolved').length;
+    let inProgressCount = o.length - cancelledCount - resolvedCount;
+    let completionRate = o.length > 0 ? Math.round((resolvedCount / o.length) * 100) : 0;
+    
+    // Customer Insights
+    let uniqueCustomers = new Set(o.map(x => x.phone)).size;
+    let repeatCustomers = o.length > 0 ? Math.round(((o.length - uniqueCustomers) / o.length) * 100) : 0;
+    if (repeatCustomers < 0) repeatCustomers = 0;
+
+    // Dynamic cost & recovery calculation based on top-selling items prices
+    let marginEst = 0.60; // Assuming 60% gross profit margin on cafe items
+    let freebieCost = 40; // Estimated cost price of free item (e.g. mocktail/coffee/burger)
+    let sampleFreebieName = "Beverage/Mocktail";
+    
+    if (sortedItems.length > 0) {
+        // Find price of the most popular item to calculate true values
+        let popItem = menuItems.find(mi => mi.name === sortedItems[0].name);
+        if (popItem) {
+            freebieCost = Math.round(popItem.price * 0.40); // 40% is food cost (cost price)
+            sampleFreebieName = popItem.name;
+        }
+    }
+
+    // Recovery calculation formulas:
+    // Profit of normal order: Order Size * Margin
+    // Profit of promo order: (Order Size * Margin) - Freebie Cost
+    // Break-even order value to cover freebie cost:
+    let minOrderSizeToRecover = Math.round(freebieCost / marginEst);
+
+    // Enhanced AI Strategy recommendation generation logic based on critical metrics
+    let strategyTitle = "";
+    let strategyText = "";
+    let strategyPromoCode = "";
+    let recoveryPlan = "";
+    let recommendedMinOrder = 0;
+    let recommendedFreeItem = "";
+    let recommendedDiscount = 0;
+    
+    let cancellationPercent = o.length > 0 ? (cancelledCount / o.length) * 100 : 0;
+    let avgOrderValue = resolvedCount > 0 ? (rev / resolvedCount) : 0;
+
+    if (cancellationPercent > 10) {
+        strategyTitle = "🚨 Operations & Fulfillment Alert";
+        strategyText = "Aapka cancellation rate " + Math.round(cancellationPercent) + "% hai jo ki industry standard (2-3%) se kaafi high hai. Customers items add kar rahe hain par orders reject ya cancel ho rahe hain.";
+        strategyPromoCode = "NO PROMO - FOCUS ON OPERATIONS";
+        recoveryPlan = `**Action Required:** Kitchen aur delivery staff ki efficiency check karein. Agar koi item frequently cancel ho raha hai (out of stock ki wajah se), toh usko menu management se temporarily disable karein. Customer trust tootne se long-term revenue loss hota hai.`;
+    } else if (repeatCustomers < 20 && uniqueCustomers > 5) {
+        strategyTitle = "❤️ Customer Loyalty & Retention Strategy";
+        strategyText = "Aapke paas nayi footfall toh aa rahi hai par Repeat Order Rate sirf " + repeatCustomers + "% hai. Puraane customers ko wapas laana naye laane se sasta hota hai.";
+        strategyPromoCode = "COMEBACK20 (Flat 20% off for returning users)";
+        recommendedMinOrder = 200;
+        recommendedDiscount = 20; // 20%
+        recoveryPlan = `Aapne loyalty coins distribute kiye hain. Push Notification dashboard se pichle 15 din se inactive customers ko notify karein ki unke coins expire hone wale hain. Ek flat discount code (jaise COMEBACK20) broadcast karein jisse customer ko wapas aane ka reason mile.`;
+    } else if (avgOrderValue < 250 && resolvedCount > 5) {
+        strategyTitle = "🍟 Average Ticket Size Upsell Strategy";
+        strategyText = "Customer orders place kar rahe hain, par Average Order Value (AOV) sirf ₹" + Math.round(avgOrderValue) + " hai. Iska matlab customer sirf 1 ya 2 items (like tea/snacks) le raha hai.";
+        recommendedMinOrder = Math.round(minOrderSizeToRecover * 1.8);
+        recommendedFreeItem = sampleFreebieName;
+        strategyPromoCode = "COMBOVIP (Get free " + sampleFreebieName + " on ₹" + recommendedMinOrder + "+ spend)";
+        recoveryPlan = `Net profit margin (approx 60%) maximize karne ke liye AOV badhana zaruri hai. Agar aap "Min Order Value" par freebie (cost ₹${freebieCost}) dete hain, toh customer cart value increase karega. Minimum target threshold ₹${recommendedMinOrder} rakhiye taaki margin effectively cost absorb kar le.`;
+    } else {
+        // Fallback to Peak Hour Growth Strategy
+        if (peakHour >= 12 && peakHour < 16) {
+            strategyTitle = "🌞 Lunch Hour combo target Strategy";
+            strategyText = "Aapke cafe mein orders ka flow **Lunch Time** mein acha hai. Ise aur scale karne ka waqt hai.";
+            recommendedMinOrder = Math.round(minOrderSizeToRecover * 1.5);
+            recommendedDiscount = 20; // 20%
+            strategyPromoCode = "LUNCH20 (20% Off on orders above ₹" + recommendedMinOrder + ")";
+            recoveryPlan = `Lunch combo offers create karein. Free offer cost ₹${freebieCost} hai. Profit margins offset this cost completely if the customer spends a minimum of **₹${recommendedMinOrder}**. We enforce this dynamically on checkout.`;
+        } else if (peakHour >= 16 && peakHour < 19) {
+            strategyTitle = "☕ Evening Snacking Boost Strategy";
+            strategyText = "Aapka traffic **Evening Tea-Time** par peak karta hai. Snacking time par fast moving items ko bundle karein.";
+            recommendedMinOrder = Math.round(minOrderSizeToRecover * 1.8);
+            recommendedDiscount = 50; // Flat ₹50
+            strategyPromoCode = "EVENING50 (Get ₹50 discount on minimum spent of ₹" + recommendedMinOrder + ")";
+            recoveryPlan = `₹${freebieCost} cost discount ko recover karne ke liye hum customer ko combos sell karenge. **Minimum cart limit ₹${recommendedMinOrder}** rakhne par net profit margins safely cost absorb kar lenge.`;
+        } else {
+            strategyTitle = "🌙 Dinner Feast Upsell Strategy";
+            strategyText = "Aapke orders ka peak **Dinner / Late Night** timings par hai. Dinner orders bade ticket sizes ke hote hain.";
+            recommendedMinOrder = Math.round(minOrderSizeToRecover * 2);
+            recommendedFreeItem = sampleFreebieName;
+            strategyPromoCode = "DINNERVIP (Get free " + sampleFreebieName + " on orders above ₹" + recommendedMinOrder + ")";
+            recoveryPlan = `Dinner orders easily high value touch karte hain. Free item cost (₹${freebieCost}) easily recover ho jayegi jab customer **₹${recommendedMinOrder}** minimum spending bar touch karega.`;
+        }
+    }
+
+    let peakFormatted = peakHour === 0 ? "12 AM" : (peakHour > 12 ? (peakHour - 12) + " PM" : peakHour + " AM");
+    
+    // Build hourly chart preview list
+    let chartHtml = '';
+    for(let h=8; h<=23; h++) { // focus on operational hours
+        let displayHour = h > 12 ? (h - 12) + " PM" : h + " AM";
+        let count = hourlyCounts[h] || 0;
+        let percentage = o.length > 0 ? Math.round((count / o.length) * 100) : 0;
+        chartHtml += `
+            <div style="margin-bottom:12px;">
+                <div style="display:flex; justify-content:space-between; font-size:0.85rem; margin-bottom:4px;">
+                    <span><b>${displayHour}</b> (${count} Orders)</span>
+                    <span>${percentage}%</span>
+                </div>
+                <div style="width:100%; background:#e5e7eb; border-radius:5px; height:8px; overflow:hidden; border:1px solid #d1d5db;">
+                    <div style="background:${h === peakHour ? '#10b981' : '#3b82f6'}; width:${percentage || 2}%; height:100%;"></div>
+                </div>
+            </div>
+        `;
+    }
+
+    res.send(head + nav + '<div style="padding:20px;">' +
+        '<h2>📈 Cafe Analytics & Strategy</h2>' +
+        
+        // --- 1. Footsteps & Conversion Stats Panel ---
+        '<div class="card" style="border-left:5px solid #3498db; margin-bottom:15px;">' +
+            '<h3 style="color:#3b82f6; margin-top:0; font-family:\'Bebas Neue\'; font-size:1.6rem;"><i class="fa-solid fa-users"></i> Footsteps & Conversions</h3>' +
+            '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">' +
+                '<div style="background:#f3f4f6; padding:10px; border-radius:8px; border:1px solid #e5e7eb; text-align:center;">' +
+                    '<span style="font-size:0.8rem; color:#6b7280; display:block;">Total Digital Footsteps</span>' +
+                    '<b style="font-size:1.6rem; color:#3b82f6; font-family:\'Bebas Neue\';">'+c.totalSiteVisits+' Visits</b>' +
+                '</div>' +
+                '<div style="background:#f3f4f6; padding:10px; border-radius:8px; border:1px solid #e5e7eb; text-align:center;">' +
+                    '<span style="font-size:0.8rem; color:#6b7280; display:block;">Conversion Rate (Orders)</span>' +
+                    '<b style="font-size:1.6rem; color:#10b981; font-family:\'Bebas Neue\';">'+(c.totalSiteVisits > 0 ? Math.round((o.length / c.totalSiteVisits) * 100) : 0)+'%</b>' +
+                '</div>' +
+            '</div>' +
+            '<p style="color:#4b5563; font-size:0.85rem; margin:0; line-height:1.3;">Footsteps high hone par system automatic menu views trigger karta hai. Agar conversion low ho, toh customer page par popups trigger karne chahiye.</p>' +
+        '</div>' +
+
+        // --- 2. Order Types & Value Analysis Panel ---
+        '<div class="card" style="border-left:5px solid #2ecc71; margin-bottom:15px;">' +
+            '<h3 style="color:#10b981; margin-top:0; font-family:\'Bebas Neue\'; font-size:1.6rem;"><i class="fa-solid fa-calculator"></i> Order Types & Value Analysis</h3>' +
+            '<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:12px;">' +
+                '<div style="background:#f3f4f6; padding:8px; border-radius:8px; border:1px solid #e5e7eb; text-align:center;">' +
+                    '<span style="font-size:0.75rem; color:#6b7280; display:block;">Dine-in Orders</span>' +
+                    '<b style="font-size:1.3rem; color:#111827;">'+o.filter(x=>x.orderType==='Cafe').length+'</b>' +
+                '</div>' +
+                '<div style="background:#f3f4f6; padding:8px; border-radius:8px; border:1px solid #e5e7eb; text-align:center;">' +
+                    '<span style="font-size:0.75rem; color:#6b7280; display:block;">Delivery Orders</span>' +
+                    '<b style="font-size:1.3rem; color:#3b82f6;">'+o.filter(x=>x.orderType==='Delivery').length+'</b>' +
+                '</div>' +
+                '<div style="background:#f3f4f6; padding:8px; border-radius:8px; border:1px solid #e5e7eb; text-align:center;">' +
+                    '<span style="font-size:0.75rem; color:#6b7280; display:block;">Average Ticket (₹)</span>' +
+                    '<b style="font-size:1.3rem; color:#10b981;">₹'+(o.length > 0 ? Math.round(rev / o.length) : 0)+'</b>' +
+                '</div>' +
+            '</div>' +
+            '<div style="background:#f9fafb; padding:10px; border-radius:6px; border:1px solid #e5e7eb; font-size:0.85rem; color:#4b5563;">' +
+                '<b>Revenue Analysis:</b> Dine-in shares <b>'+(o.length > 0 ? Math.round((o.filter(x=>x.orderType==='Cafe').length/o.length)*100) : 0)+'%</b> of your total sales volume.' +
+            '</div>' +
+        '</div>' +
+
+        // --- 3. Financial overview ---
+        '<div class="card" style="border-left:5px solid #e74c3c; margin-bottom:15px; display:flex; justify-content:space-between; align-items:center;">' +
+            '<div><b>Resolved Gross Revenue:</b></div>' +
+            '<div style="font-size:2rem; color:#10b981; font-weight:bold; font-family:\'Bebas Neue\';">₹'+rev+'</div>' +
+        '</div>' +
+
+        // --- 4. AI Strategy Panel ---
+        '<div class="card" style="border-left:5px solid #4f46e5; margin-bottom:15px;">' +
+            '<h3 style="color:#111827; margin-top:0; font-family:\'Bebas Neue\'; font-size:1.6rem;"><i class="fa-solid fa-brain"></i> AI Smart Strategy Planner</h3>' +
+            '<p style="font-size:1.1rem; color:#111827; font-weight:bold; margin-bottom:5px;">'+strategyTitle+'</p>' +
+            '<p style="color:#4b5563; font-size:0.9rem; line-height:1.4;">'+strategyText+'</p>' +
+            '<div style="background:#f3f4f6; padding:12px; border-radius:8px; border:1px solid #e5e7eb; margin-top:10px; display:block; margin-bottom:10px;">' +
+                '<span style="font-size:0.85rem; color:#e67e22; display:block; font-weight:bold; margin-bottom:4px;">📊 Cost & Margin Recovery Plan:</span>' +
+                '<span style="color:#4b5563; font-size:0.85rem; line-height:1.3; display:block;">'+recoveryPlan+'</span>' +
+            '</div>' +
+            '<div style="background:#f3f4f6; padding:10px; border-radius:8px; border:1px solid #e5e7eb; display:inline-block;">' +
+                '<span style="font-size:0.8rem; color:#6b7280; display:block;">Recommended Promo Code:</span>' +
+                '<b style="color:#111827; font-size:1.1rem;">'+strategyPromoCode+'</b>' +
+            '</div>' +
+            (c.aiPromoActive ? 
+                '<div style="margin-top:15px; padding:10px; background:#dcfce7; border:1px solid #22c55e; border-radius:8px;">' +
+                    '<h4 style="margin:0; color:#15803d;">✅ Currently Active Strategy</h4>' +
+                    '<p style="margin:5px 0 10px 0; font-size:0.9rem; color:#166534;">Promo Code: <b>' + c.aiPromoCode + '</b> | Min Order: ₹' + c.aiPromoMinOrder + ' | Free: ' + (c.aiPromoFreeItem || 'No Free Item') + ' | Discount: ' + c.aiPromoDiscountAmt + ' | Usage: ' + c.aiPromoUsageCount + '/' + (c.aiPromoUsageLimit === 0 ? 'Unlimited' : c.aiPromoUsageLimit) + '</p>' +
+                    '<form action="/admin/deactivate-strategy" method="POST" style="margin:0;">' +
+                        '<input type="hidden" name="_csrf" value="'+req.csrfToken()+'">' +
+                        '<button type="submit" style="background:#ef4444; color:white; border:none; padding:8px 15px; border-radius:5px; cursor:pointer; font-weight:bold;">⏹ Deactivate Strategy</button>' +
+                    '</form>' +
+                '</div>' 
+            : 
+                (strategyPromoCode !== "NO PROMO - FOCUS ON OPERATIONS" ? 
+                '<form action="/admin/activate-strategy" method="POST" style="margin-top:15px;">' +
+                    '<input type="hidden" name="_csrf" value="'+req.csrfToken()+'">' +
+                    '<input type="hidden" name="aiPromoCode" value="'+strategyPromoCode.split(' ')[0]+'">' +
+                    '<input type="hidden" name="aiPromoMinOrder" value="'+recommendedMinOrder+'">' +
+                    '<input type="hidden" name="aiPromoFreeItem" value="'+recommendedFreeItem+'">' +
+                    '<input type="hidden" name="aiPromoDiscountAmt" value="'+recommendedDiscount+'">' +
+                    '<label style="display:block; margin-bottom:5px; font-size:0.85rem; color:#4b5563; font-weight:bold;">Usage Limit (0 for Unlimited)</label>' +
+                    '<input type="number" name="aiPromoUsageLimit" value="0" class="form-input" style="padding:8px; border-radius:5px; border:1px solid #d1d5db; width:100%; box-sizing:border-box; margin-bottom:10px;" min="0">' +
+                    '<button type="submit" style="background:#10b981; color:white; border:none; padding:10px 20px; border-radius:5px; cursor:pointer; font-weight:bold; font-size:1rem; width:100%;">🚀 Activate This Strategy</button>' +
+                '</form>' : '')
+            ) +
+        '</div>' +
+
+        // --- 5. Hourly Distribution Heatmap ---
+        '<div class="card" style="margin-bottom:15px;">' +
+            '<h3 style="margin-top:0; color:#3b82f6; font-family:\'Bebas Neue\'; font-size:1.6rem;"><i class="fa-solid fa-clock"></i> Hourly Order Distribution</h3>' +
+            '<p style="color:#4b5563; font-size:0.85rem; margin-top:0;">Peak hour is <b>'+peakFormatted+'</b> with '+maxHourOrders+' orders</p>' +
+            '<div style="margin-top:15px;">'+chartHtml+'</div>' +
+        '</div>' +
+
+        // --- 6. Order Status & Operations ---
+        '<div class="card" style="margin-bottom:15px; border-left:5px solid #8b5cf6;">' +
+            '<h3 style="margin-top:0; color:#8b5cf6; font-family:\'Bebas Neue\'; font-size:1.6rem;"><i class="fa-solid fa-tasks"></i> Operational Status</h3>' +
+            '<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">' +
+                '<div style="background:#f3f4f6; padding:8px; border-radius:8px; text-align:center;">' +
+                    '<span style="font-size:0.75rem; color:#6b7280; display:block;">Completed</span>' +
+                    '<b style="font-size:1.3rem; color:#10b981;">'+resolvedCount+'</b>' +
+                '</div>' +
+                '<div style="background:#f3f4f6; padding:8px; border-radius:8px; text-align:center;">' +
+                    '<span style="font-size:0.75rem; color:#6b7280; display:block;">In Progress</span>' +
+                    '<b style="font-size:1.3rem; color:#f59e0b;">'+inProgressCount+'</b>' +
+                '</div>' +
+                '<div style="background:#f3f4f6; padding:8px; border-radius:8px; text-align:center;">' +
+                    '<span style="font-size:0.75rem; color:#6b7280; display:block;">Cancelled</span>' +
+                    '<b style="font-size:1.3rem; color:#ef4444;">'+cancelledCount+'</b>' +
+                '</div>' +
+            '</div>' +
+            '<div style="margin-top:10px; font-size:0.85rem; color:#4b5563;">Overall Completion Rate: <b>'+completionRate+'%</b></div>' +
+        '</div>' +
+
+        // --- 7. Customer Insights ---
+        '<div class="card" style="margin-bottom:15px; border-left:5px solid #ec4899;">' +
+            '<h3 style="margin-top:0; color:#ec4899; font-family:\'Bebas Neue\'; font-size:1.6rem;"><i class="fa-solid fa-heart"></i> Customer Retention</h3>' +
+            '<div style="display:flex; justify-content:space-between; background:#f9fafb; padding:10px; border-radius:6px; border:1px solid #e5e7eb;">' +
+                '<div>' +
+                    '<span style="font-size:0.8rem; color:#6b7280; display:block;">Unique Customers</span>' +
+                    '<b style="font-size:1.2rem; color:#111827;">'+uniqueCustomers+'</b>' +
+                '</div>' +
+                '<div style="text-align:right;">' +
+                    '<span style="font-size:0.8rem; color:#6b7280; display:block;">Repeat Order Rate</span>' +
+                    '<b style="font-size:1.2rem; color:#ec4899;">'+repeatCustomers+'%</b>' +
+                '</div>' +
+            '</div>' +
+        '</div>' +
+
+        // --- 8. Top Selling Items ---
+        '<div class="card" style="margin-bottom:15px; border-left:5px solid #f1c40f;">' +
+            '<h3 style="margin-top:0; color:#f1c40f; font-family:\'Bebas Neue\'; font-size:1.6rem;"><i class="fa-solid fa-star"></i> Top Selling Items</h3>' +
+            sortedItems.map((it, idx) => `<div style="padding:8px 0; border-bottom:1px solid #e5e7eb; color:#374151;"><b>#${idx+1} ${it.name}</b> (${it.qty} Items sold)</div>`).join('') +
+    '</div></body></html>');
+});
+
+router.get('/admin/settings', isAdmin, async (req, res) => {
+    const c = await StoreSetting.findOne({appId:'karni_core'});
+    const menuPhotos = await MenuCard.find();
+    
+    let menuPreviewUI = '';
+    if(menuPhotos && menuPhotos.length > 0) {
+        menuPreviewUI = '<div style="margin-top:15px; border-top:1px solid #e5e7eb; padding-top:15px;">' +
+            '<p style="color:#4b5563; font-size:0.85rem; margin-bottom:10px;">Current Active Menu Card:</p>' +
+            menuPhotos.map(m => '<img src="'+m.img+'" style="width:100%; max-width:250px; border-radius:8px; border:1px solid #e5e7eb; margin-bottom:10px; display:block;">').join('') +
+            '</div>';
+    } else {
+        menuPreviewUI = '<p style="color:#888; font-size:0.85rem; margin-top:15px;">No Menu Card uploaded yet.</p>';
+    }
+    
+    // 🔥 THE FIX: Yahan Toggles section ko ekdum proper split kiya hai taaki koi option miss na ho
+    let togglesUI = `
+        <div class="card" style="border-left:5px solid #3498db;">
+            <h3>💳 Toggles & Setup</h3>
+            <form action="/admin/toggles" method="POST">
+                <input type="hidden" name="_csrf" value="'+req.csrfToken()+'">
+                <input type="password" name="adminKey" placeholder="Current Admin Password (Required)" class="form-input" required>
+                
+                <label style="color:#4b5563; font-size:0.9rem;">Site Status (Admin Toggle)</label>
+                <select name="live" class="form-input" style="border:1px solid #e74c3c;">
+                    <option value="true" ${c.isServiceActive ? 'selected' : ''}>🟢 SITE IS LIVE</option>
+                    <option value="false" ${!c.isServiceActive ? 'selected' : ''}>🔴 SHUTDOWN (CLOSED)</option>
+                </select>
+                
+                <label style="color:#4b5563; font-size:0.9rem;">UPI ID</label>
+                <input name="upi" value="${c.upiId}" class="form-input">
+                
+                <label style="color:#4b5563; font-size:0.9rem;">Home Delivery?</label>
+                <select name="del" class="form-input">
+                    <option value="true" ${c.homeDeliveryActive ? 'selected' : ''}>ON</option>
+                    <option value="false" ${!c.homeDeliveryActive ? 'selected' : ''}>OFF</option>
+                </select>
+
+                <label style="color:#4b5563; font-size:0.9rem;">Online Payment?</label>
+                <select name="pay" class="form-input">
+                    <option value="true" ${c.onlinePaymentActive ? 'selected' : ''}>ON</option>
+                    <option value="false" ${!c.onlinePaymentActive ? 'selected' : ''}>OFF</option>
+                </select>
+                
+                <label style="color:#4b5563; font-size:0.9rem;">Delivery Charge (₹)</label>
+                <input type="number" name="fee" value="${c.deliveryCharge}" class="form-input">
+
+                <label style="color:#4b5563; font-size:0.9rem;">Cafe Latitude</label>
+                <input type="number" step="any" name="lat" value="${c.latitude || 29.1419}" class="form-input">
+
+                <label style="color:#4b5563; font-size:0.9rem;">Cafe Longitude</label>
+                <input type="number" step="any" name="lng" value="${c.longitude || 74.3218}" class="form-input">
+
+                <label style="color:#4b5563; font-size:0.9rem;">Delivery Radius (Km)</label>
+                <input type="number" step="any" name="radius" value="${c.deliveryRadiusKm || 5}" class="form-input">
+
+                <label style="color:#4b5563; font-size:0.9rem;">Estimated Time of Service (ETS Minutes)</label>
+                <input type="number" name="ets" value="${c.etsMinutes || 45}" class="form-input">
+                
+                <button class="btn" style="background:#3498db; color:#fff;">Save Setup</button>
+            </form>
+        </div>
+    `;
+
+    res.send(head + nav + '<div style="padding:20px;">' +
+        '<details class="card" style="margin-bottom:15px; border-left:5px solid #2ecc71;" open>' +
+        '  <summary style="font-size:1.2rem; font-weight:bold; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center;"><span>📸 Menu Photo Setup</span><span style="font-size:0.9rem; color:#888;">▼</span></summary>' +
+        '  <div style="margin-top:15px;"><form action="/admin/add-menu-photo" method="POST" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input type="file" name="image" class="form-input" required><button class="btn-green" style="width:100%; margin-bottom:10px;">Upload New Menu</button></form><form action="/admin/del-menu-photo" method="POST"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button class="btn-red" style="width:100%;">Delete Current Photo</button></form>' + menuPreviewUI + '</div>' +
+        '</details>' +
+        
+        '<details class="card" style="margin-bottom:15px; border-left:5px solid #3498db;">' +
+        '  <summary style="font-size:1.2rem; font-weight:bold; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center;"><span>💳 Core Toggles & Setup</span><span style="font-size:0.9rem; color:#888;">▼</span></summary>' +
+        '  <div style="margin-top:15px;">' + togglesUI + '</div>' +
+        '</details>' +
+        
+        '<details class="card" style="margin-bottom:15px; border-left:5px solid #f1c40f;">' +
+        '  <summary style="font-size:1.2rem; font-weight:bold; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center;"><span>🎪 Hall Slot Booking Setup</span><span style="font-size:0.9rem; color:#888;">▼</span></summary>' +
+        '  <div style="margin-top:15px;"><form action="/admin/hall-setup" method="POST"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input type="password" name="adminKey" placeholder="Current Admin Password (Required)" class="form-input" required><label style="color:#4b5563; font-size:0.9rem; display:block; margin-bottom:10px;">Select Active Booking Slots:</label>' +
+        '  <div style="display:flex; flex-wrap:wrap; gap:15px; margin-bottom:15px;">' +
+        '    <label style="cursor:pointer;"><input type="checkbox" name="slotsOpt" value="Morning (10 AM - 2 PM)" '+(c.partySlots.includes('Morning') ? 'checked' : '')+'> Morning (10 AM - 2 PM)</label>' +
+        '    <label style="cursor:pointer;"><input type="checkbox" name="slotsOpt" value="Afternoon (2 PM - 6 PM)" '+(c.partySlots.includes('Afternoon') ? 'checked' : '')+'> Afternoon (2 PM - 6 PM)</label>' +
+        '    <label style="cursor:pointer;"><input type="checkbox" name="slotsOpt" value="Evening (6 PM - 10 PM)" '+(c.partySlots.includes('Evening') ? 'checked' : '')+'> Evening (6 PM - 10 PM)</label>' +
+        '    <label style="cursor:pointer;"><input type="checkbox" name="slotsOpt" value="Night (10 PM - 2 AM)" '+(c.partySlots.includes('Night') ? 'checked' : '')+'> Night (10 PM - 2 AM)</label>' +
+        '  </div>' +
+        '  <label style="color:#4b5563; font-size:0.9rem;">Hourly Rate (₹)</label><input type="number" name="rate" value="'+c.hallHourlyRate+'" class="form-input"><button class="btn" style="background:#f1c40f; color:#000;">Save Hall Setup</button></form></div>' +
+        '</details>' +
+        
+        '<details class="card" style="margin-bottom:15px; border-left:5px solid #9b59b6;">' +
+        '  <summary style="font-size:1.2rem; font-weight:bold; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center;"><span>🔑 System Passwords Update</span><span style="font-size:0.9rem; color:#888;">▼</span></summary>' +
+        '  <div style="margin-top:15px;"><form action="/admin/update-passwords" method="POST"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input type="password" name="adminKey" placeholder="Current Admin Password (Required)" class="form-input" required><input name="newAdmin" placeholder="New Admin Pass" class="form-input"><input name="newChef" placeholder="New Chef Pass" class="form-input"><input name="newDel" placeholder="New Delivery Pass" class="form-input"><button class="btn" style="background:#9b59b6; color:#fff;">Update Passwords</button></form></div>' +
+        '</details>' +
+
+        '<details class="card" style="margin-bottom:15px; border-left:5px solid #e67e22;">' +
+        '  <summary style="font-size:1.2rem; font-weight:bold; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center;"><span>🪙 Karni Coins Reward Setup</span><span style="font-size:0.9rem; color:#888;">▼</span></summary>' +
+        '  <div style="margin-top:15px;"><form action="/admin/coins-setup" method="POST"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input type="password" name="adminKey" placeholder="Current Admin Password (Required)" class="form-input" required>' +
+        '  <label style="color:#4b5563; font-size:0.9rem;">Coin Reward Percentage (%)</label><input type="number" name="coinPercent" value="'+(c.coinRewardPercent !== undefined ? c.coinRewardPercent : 5)+'" class="form-input" min="0" max="100">' +
+        '  <label style="color:#4b5563; font-size:0.9rem;">Minimum Coins to Redeem</label><input type="number" name="coinRedeem" value="'+(c.coinRedeemThreshold || 100)+'" class="form-input" min="0">' +
+        '  <label style="color:#4b5563; font-size:0.9rem;">Minimum Order Value to Redeem (₹)</label><input type="number" name="coinMinOrder" value="'+(c.coinMinOrderValue || 100)+'" class="form-input" min="0">' +
+        '  <button class="btn" style="background:#e67e22; color:#fff;">Save Coins Setup</button></form></div>' +
+        '</details>' +
+        
+        '<details class="card" style="margin-bottom:15px; border-left:5px solid #1abc9c;">' +
+        '  <summary style="font-size:1.2rem; font-weight:bold; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center;"><span>📊 Analytics & PDF Reports</span><span style="font-size:0.9rem; color:#888;">▼</span></summary>' +
+        '  <div style="margin-top:15px;"><form action="/admin/pdf" method="POST"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input type="password" name="key" placeholder="Admin Pass" class="form-input" required><button class="btn-green" style="width:100%;">Download PDF Report 🧾</button></form></div>' +
+        '</details>' +
+        
+        '<details class="card" style="margin-bottom:15px; border-left:5px solid #e74c3c;">' +
+        '  <summary style="font-size:1.2rem; font-weight:bold; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center;"><span>💀 Danger Zone Control</span><span style="font-size:0.9rem; color:#888;">▼</span></summary>' +
+        '  <div style="margin-top:15px;"><form action="/admin/wipe" method="POST" onsubmit="return confirm(\'🚨 WARNING 1: Do you want to delete all reports?\') && confirm(\'💀 WARNING 2: THIS IS PERMANENT. Are you 100% sure?\');"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input type="password" name="key" placeholder="Admin Pass to Wipe" class="form-input" required><button class="btn-red" style="width:100%;">WIPE ALL RESOLVED DATA FOREVER</button></form></div>' +
+        '</details>' +
+    '</div>' +
+    '<style>' +
+    'details summary::-webkit-details-marker { display: none; }' +
+    'details[open] summary span:last-child { transform: rotate(180deg); }' +
+    'details summary span:last-child { transition: transform 0.2s ease; }' +
+    '</style></body></html>');
+});
+
+router.post('/admin/activate-strategy', isAdmin, async (req, res) => {
+    let { aiPromoCode, aiPromoMinOrder, aiPromoFreeItem, aiPromoDiscountAmt, aiPromoUsageLimit } = req.body;
+    await StoreSetting.findOneAndUpdate({appId:'karni_core'}, {
+        aiPromoActive: true,
+        aiPromoCode: aiPromoCode,
+        aiPromoMinOrder: Number(aiPromoMinOrder) || 0,
+        aiPromoFreeItem: aiPromoFreeItem || '',
+        aiPromoDiscountAmt: Number(aiPromoDiscountAmt) || 0,
+        aiPromoUsageLimit: Number(aiPromoUsageLimit) || 0,
+        aiPromoUsageCount: 0
+    });
+    res.redirect('/admin/analytics');
+});
+
+router.post('/admin/deactivate-strategy', isAdmin, async (req, res) => {
+    await StoreSetting.findOneAndUpdate({appId:'karni_core'}, { aiPromoActive: false });
+    res.redirect('/admin/analytics');
+});
+
+router.post('/admin/add-menu-photo', isAdmin, upload.single('image'), async (req, res) => { if(req.file) { await MenuCard.deleteMany({}); await new MenuCard({img: req.file.path}).save(); } res.redirect('/admin/settings'); });
+
+router.post('/admin/del-menu-photo', isAdmin, async (req, res) => { await MenuCard.deleteMany({}); res.redirect('/admin/settings'); });
+
+// 🔥 LOGIC FIX: Ab backend properly onlinePaymentActive ko true/false set karega
+router.post('/admin/toggles', isAdmin, async (req, res) => { 
+    const a = await Admin.findOne({password:req.body.adminKey}); 
+    if(a) { 
+        await StoreSetting.findOneAndUpdate(
+            {appId:'karni_core'}, 
+            { 
+                isServiceActive: req.body.live === 'true', 
+                homeDeliveryActive: req.body.del === 'true', 
+                onlinePaymentActive: req.body.pay === 'true', 
+                deliveryCharge: req.body.fee, 
+                upiId: req.body.upi,
+                latitude: parseFloat(req.body.lat),
+                longitude: parseFloat(req.body.lng),
+                deliveryRadiusKm: parseFloat(req.body.radius),
+                etsMinutes: parseInt(req.body.ets)
+            }
+        ); 
+        res.redirect('/admin/settings');
+    } else { res.send('<script>alert("Wrong Admin Password!"); window.location="/admin/settings";</script>'); } 
+});
+
+router.post('/admin/hall-setup', isAdmin, async (req, res) => { 
+    const a = await Admin.findOne({password:req.body.adminKey}); 
+    if(a){ 
+        let slotsOpt = req.body.slotsOpt || [];
+        if (typeof slotsOpt === 'string') {
+            slotsOpt = [slotsOpt];
+        }
+        // Map elements to get the prefix part e.g. "Morning", "Afternoon", etc.
+        let parsedSlots = slotsOpt.map(s => s.split(' ')[0]).join(', ');
+        if (!parsedSlots) parsedSlots = 'Morning, Afternoon, Evening'; // fallback
+        
+        await StoreSetting.findOneAndUpdate({appId:'karni_core'}, {partySlots: parsedSlots, hallHourlyRate: req.body.rate}); 
+        res.redirect('/admin/settings');
+    } else {
+        res.send('<script>alert("Wrong Admin Password!"); window.location="/admin/settings";</script>'); 
+    }
+});
+
+router.post('/admin/update-passwords', isAdmin, async (req, res) => { const a = await Admin.findOne({password:req.body.adminKey}); if(a) { let updates = {}; if(req.body.newChef) updates.chefPassword = req.body.newChef; if(req.body.newDel) updates.deliveryPassword = req.body.newDel; await StoreSetting.findOneAndUpdate({appId:'karni_core'}, updates); if(req.body.newAdmin) { a.password = req.body.newAdmin; await a.save(); } res.redirect('/admin/settings'); } else res.send('<script>alert("Wrong Current Admin Password!"); window.location="/admin/settings";</script>'); });
+
+router.post('/admin/pdf', isAdmin, async (req, res) => { const a = await Admin.findOne({password:req.body.key}); if(!a) return res.send('Wrong Pass'); const resolved = await Order.find({workflow:'Resolved'}); const doc = new PDFDocument(); res.setHeader('Content-disposition', 'attachment; filename=Karni_Report.pdf'); res.setHeader('Content-type', 'application/pdf'); doc.pipe(res); doc.fontSize(20).text('KARNI CAFE REPORT', {align:'center'}); doc.moveDown(); resolved.forEach((o,i) => doc.fontSize(12).text((i+1)+'. '+o.orderId+' | ₹'+o.totalPrice)); doc.end(); });
+
+router.post('/admin/wipe', isAdmin, async (req, res) => { const a = await Admin.findOne({password:req.body.key}); if(a){ await Order.deleteMany({workflow:'Resolved'}); res.send('<script>alert("Wiped!"); window.location="/admin/settings";</script>');} else res.send('<script>alert("Wrong Admin Password!"); window.location="/admin/settings";</script>'); });
+
+router.post('/admin/coins-setup', isAdmin, async (req, res) => { 
+    const a = await Admin.findOne({password:req.body.adminKey}); 
+    if(a){ 
+        await StoreSetting.findOneAndUpdate(
+            {appId:'karni_core'}, 
+            {
+                coinRewardPercent: parseFloat(req.body.coinPercent), 
+                coinRedeemThreshold: parseInt(req.body.coinRedeem),
+                coinMinOrderValue: parseFloat(req.body.coinMinOrder)
+            }
+        ); 
+        res.redirect('/admin/settings');
+    } else {
+        res.send('<script>alert("Wrong Admin Password!"); window.location="/admin/settings";</script>'); 
+    }
+});
+
+router.get('/admin/delivery-boys', isAdmin, async (req, res) => {
+    const boys = await DeliveryBoy.find();
+    let boysHtml = boys.map(b => `
+        <div class="card" style="margin-bottom:15px; border-left:5px solid #3b82f6;">
+            <h3 style="margin-top:0; color:#111827;">${b.name} <span style="font-size:0.8rem; background:${b.isActive?'#10b981':'#ef4444'}; color:#fff; padding:2px 8px; border-radius:10px;">${b.isActive?'Active':'Disabled'}</span></h3>
+            <p style="margin:5px 0; color:#4b5563;"><b>Username:</b> ${b.username} | <b>PIN:</b> ****</p>
+            <p style="margin:5px 0; color:#4b5563;"><b>Payment Model:</b> ${b.paymentModel} (₹${b.paymentValue})</p>
+            <p style="margin:5px 0 15px 0; color:#10b981; font-weight:bold;">Total Delivered: ${b.totalCompletedOrders} Orders</p>
+            <form action="/admin/del-boy" method="POST" style="margin:0;" onsubmit="return confirm('Delete this delivery boy?');">
+                <input type="hidden" name="_csrf" value="${req.csrfToken()}">
+                <input type="hidden" name="id" value="${b._id}">
+                <input type="password" name="adminKey" placeholder="Admin Pass to Delete" class="form-input" style="display:inline-block; width:calc(100% - 100px); margin-bottom:0;" required>
+                <button type="submit" style="background:#ef4444; color:white; border:none; padding:12px; border-radius:5px; cursor:pointer; font-weight:bold; width:90px; float:right;">Delete</button>
+            </form>
+            <div style="clear:both;"></div>
+        </div>
+    `).join('');
+
+    res.send(head + nav + '<div style="padding:20px; max-width:600px; margin:0 auto;">' +
+        '<h2 style="font-family:\'Bebas Neue\'; font-size:2rem; color:#111827;">🛵 Delivery Boys Management</h2>' +
+        '<div class="card" style="margin-bottom:20px; border-left:5px solid #10b981; background:#f9fafb;">' +
+            '<h3 style="margin-top:0; color:#10b981;">💡 AI Payment Suggestion</h3>' +
+            '<p style="font-size:0.9rem; color:#4b5563; margin-bottom:0;">If your cafe handles > 150 deliveries per month, a <b>Monthly Fixed Payment</b> (e.g., ₹5000) is usually cheaper. For low volume (< 50/month), use <b>Per Order Fixed</b> (e.g., ₹20/order).</p>' +
+        '</div>' +
+        '<div class="card" style="margin-bottom:20px;">' +
+            '<h3 style="margin-top:0;">Add New Delivery Boy</h3>' +
+            '<form action="/admin/add-boy" method="POST" style="margin:0;">' +
+                '<input type="hidden" name="_csrf" value="'+req.csrfToken()+'">' +
+                '<input name="name" placeholder="Full Name" class="form-input" required>' +
+                '<input name="phone" placeholder="Phone Number" class="form-input" required>' +
+                '<input name="username" placeholder="Login Username" class="form-input" required>' +
+                '<input type="password" name="pin" placeholder="Login PIN (e.g. 1234)" class="form-input" required>' +
+                '<select name="paymentModel" class="form-input">' +
+                    '<option value="Monthly">Monthly Fixed Salary</option>' +
+                    '<option value="PerOrderFixed">Per Order Fixed Amount</option>' +
+                    '<option value="PerOrderCommission">Per Order Commission %</option>' +
+                '</select>' +
+                '<input type="number" name="paymentValue" placeholder="Payment Value (₹ or %)" class="form-input" required>' +
+                '<input type="password" name="adminKey" placeholder="Admin Password" class="form-input" required>' +
+                '<button type="submit" class="btn-primary" style="width:100%;">Create Delivery Boy</button>' +
+            '</form>' +
+        '</div>' +
+        boysHtml +
+    '</div></body></html>');
+});
+
+router.post('/admin/add-boy', isAdmin, async (req, res) => {
+    const a = await Admin.findOne({password:req.body.adminKey}); 
+    if(!a) return res.send('<script>alert("Wrong Admin Password!"); window.location="/admin/delivery-boys";</script>');
+    await new DeliveryBoy({
+        name: req.body.name,
+        phone: req.body.phone,
+        username: req.body.username,
+        pin: await hashPassword(req.body.pin),
+        paymentModel: req.body.paymentModel,
+        paymentValue: Number(req.body.paymentValue)
+    }).save();
+    res.redirect('/admin/delivery-boys');
+});
+
+router.post('/admin/del-boy', isAdmin, async (req, res) => {
+    const a = await Admin.findOne({password:req.body.adminKey}); 
+    if(!a) return res.send('<script>alert("Wrong Admin Password!"); window.location="/admin/delivery-boys";</script>');
+    await DeliveryBoy.findByIdAndDelete(req.body.id);
+    res.redirect('/admin/delivery-boys');
+});
+
+router.get('/logout', (req, res) => { req.session.destroy(); res.redirect('/'); });
+
+module.exports = router;
