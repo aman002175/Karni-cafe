@@ -1504,9 +1504,9 @@ router.post('/submit-order', async (req, res) => {
             // Extract base name to handle "Item (S)", "Item (M)", "Item (L)" format
             let itemName = item.name;
             let size = 'Regular';
-            if (itemName.endsWith(' (S)')) { size = 'Small'; itemName = itemName.replace(' (S)', ''); }
-            else if (itemName.endsWith(' (M)')) { size = 'Medium'; itemName = itemName.replace(' (M)', ''); }
-            else if (itemName.endsWith(' (L)')) { size = 'Large'; itemName = itemName.replace(' (L)', ''); }
+            if (item.size === 'S' || itemName.endsWith(' (S)')) { size = 'Small'; itemName = itemName.replace(' (S)', ''); if (!item.name.endsWith(' (S)')) item.name += ' (S)'; }
+            else if (item.size === 'M' || itemName.endsWith(' (M)')) { size = 'Medium'; itemName = itemName.replace(' (M)', ''); if (!item.name.endsWith(' (M)')) item.name += ' (M)'; }
+            else if (item.size === 'L' || itemName.endsWith(' (L)')) { size = 'Large'; itemName = itemName.replace(' (L)', ''); if (!item.name.endsWith(' (L)')) item.name += ' (L)'; }
             
             let lookupName = itemName.trim().toLowerCase();
             const dbItem = menuMap.get(lookupName);
