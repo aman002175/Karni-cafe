@@ -27,14 +27,40 @@ router.post('/del/auth', async (req, res) => {
     }
 });
 
+router.post('/del/update-status', async (req, res) => {
+    if(!req.session.deliveryBoyId) return res.redirect('/delivery');
+    const boy = await DeliveryBoy.findById(req.session.deliveryBoyId);
+    if(boy) {
+        boy.isAvailable = !boy.isAvailable;
+        await boy.save();
+    }
+    res.redirect('/del/dash');
+});
+
+router.post('/del/update-pref', async (req, res) => {
+    if(!req.session.deliveryBoyId) return res.redirect('/delivery');
+    const boy = await DeliveryBoy.findById(req.session.deliveryBoyId);
+    if(boy) {
+        boy.workPreference = req.body.pref;
+        await boy.save();
+    }
+    res.redirect('/del/dash');
+});
+
 router.get('/del/dash', async (req, res) => {
     if(!req.session.deliveryBoyId) return res.redirect('/delivery');
     const boy = await DeliveryBoy.findById(req.session.deliveryBoyId);
     if(!boy || !boy.isActive) { req.session.destroy(); return res.redirect('/delivery'); }
 
     const config = await StoreSetting.findOne({appId:'karni_core'});
-    const orders = await Order.find({
+    
+    let typeFilter = { $in: ['Cafe', 'Delivery'] };
+    if (boy.workPreference === 'Cafe') typeFilter = 'Cafe';
+    if (boy.workPreference === 'Delivery') typeFilter = 'Delivery';
+
+    let orders = await Order.find({
         workflow:'Serving',
+        orderType: typeFilter,
         $or: [
             { deliveryBoyId: null },
             { deliveryBoyId: "" },
@@ -42,7 +68,35 @@ router.get('/del/dash', async (req, res) => {
         ]
     }).sort({ date: 1 });
     
-    let html = orders.map(x => {
+    if (!boy.isAvailable) {
+        orders = orders.filter(o => o.deliveryBoyAccepted && o.deliveryBoyId === boy._id.toString());
+    }
+
+    const settingsHtml = `
+    <div style="padding:15px 15px 0 15px; background:#f9fafb;">
+        <div class="card" style="margin-bottom:5px; display:flex; justify-content:space-between; align-items:center; padding:15px;">
+            <div>
+                <b style="color:#374151; font-size:0.9rem;">Status:</b> 
+                <form action="/del/update-status" method="POST" style="display:inline-block; margin-left:5px; margin-bottom:0;">
+                    <input type="hidden" name="_csrf" value="${req.csrfToken()}">
+                    <button style="background:${boy.isAvailable?'#10b981':'#ef4444'}; color:white; border:none; padding:4px 10px; border-radius:15px; cursor:pointer; font-size:0.8rem; font-weight:bold;">${boy.isAvailable?'🟢 Available':'🔴 Unavailable'}</button>
+                </form>
+            </div>
+            <div>
+                <form action="/del/update-pref" method="POST" style="margin:0;">
+                    <input type="hidden" name="_csrf" value="${req.csrfToken()}">
+                    <select name="pref" onchange="this.form.submit()" style="padding:4px; border-radius:5px; border:1px solid #d1d5db; outline:none; background:#fff; font-size:0.85rem;">
+                        <option value="Both" ${boy.workPreference==='Both'?'selected':''}>Pref: Both</option>
+                        <option value="Delivery" ${boy.workPreference==='Delivery'?'selected':''}>Pref: Delivery</option>
+                        <option value="Cafe" ${boy.workPreference==='Cafe'?'selected':''}>Pref: Dine-in</option>
+                    </select>
+                </form>
+            </div>
+        </div>
+    </div>
+    `;
+    
+    let html = settingsHtml + orders.map(x => {
         let locUI = x.tableNo.startsWith('http') ? '<a href="'+x.tableNo+'" target="_blank" style="color:#3b82f6; text-decoration:underline; font-weight:bold;"><i class="fa-solid fa-map-location-dot"></i> Open Map</a>' : '<i class="fa-solid fa-location-dot"></i> ' + x.tableNo;
 
         // If order is not accepted yet
@@ -159,8 +213,10 @@ router.post('/del/done/:id', async (req, res) => {
 
     const o = await Order.findByIdAndUpdate(req.params.id, {workflow:'Delivered', trackingStatus:'Delivered'});
     
-    // Increment completed orders for this boy
-    await DeliveryBoy.findByIdAndUpdate(req.session.deliveryBoyId, { $inc: { totalCompletedOrders: 1 } });
+    // Increment completed orders for this boy ONLY if order is Delivery
+    if (o.orderType === 'Delivery') {
+        await DeliveryBoy.findByIdAndUpdate(req.session.deliveryBoyId, { $inc: { totalCompletedOrders: 1 } });
+    }
     
     // Reward configured % of order value as Karni Coins
     const config = await StoreSetting.findOne({ appId: 'karni_core' });

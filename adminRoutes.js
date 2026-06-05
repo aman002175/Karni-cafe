@@ -35,7 +35,7 @@ router.post(ADMIN_AUTH, async (req, res) => { try { const a = await Admin.findOn
 
 router.get('/admin/orders', isAdmin, async (req, res) => {
     const orders = await Order.find({ workflow: 'Admin' });
-    let html = orders.map(o => {
+    const renderOrders = (list) => list.map(o => {
         let locUI = o.tableNo.startsWith('http')
             ? '<a href="'+o.tableNo+'" target="_blank" style="color:#3b82f6; text-decoration:underline; font-weight:bold;"><i class="fa-solid fa-map-location-dot"></i> Open Map</a>'
             : 'Loc: ' + o.tableNo;
@@ -53,15 +53,22 @@ router.get('/admin/orders', isAdmin, async (req, res) => {
             '</div></div></div></div>';
     }).join('');
 
-    res.send(head + nav + '<h2 style="padding:0 20px;">Live Inquiries</h2>' + (html || '<p style="padding:0 20px; color:#666;">No new orders.</p>') + '</body></html>');
+    const cafeHtml = renderOrders(orders.filter(o => o.orderType !== 'Delivery'));
+    const delHtml = renderOrders(orders.filter(o => o.orderType === 'Delivery'));
+
+    res.send(head + nav + '<h2 style="padding:0 20px; color:#4f46e5;"><i class="fa-solid fa-utensils"></i> Live Inquiries - Dine-In</h2>' + (cafeHtml || '<p style="padding:0 20px; color:#666;">No dine-in orders.</p>') + '<h2 style="padding:0 20px; color:#10b981; margin-top:30px;"><i class="fa-solid fa-motorcycle"></i> Live Inquiries - Delivery</h2>' + (delHtml || '<p style="padding:0 20px; color:#666;">No delivery orders.</p>') + '<br><br></body></html>');
 });
 router.post('/admin/push/:id', isAdmin, async (req, res) => { const o = await Order.findByIdAndUpdate(req.params.id, {workflow:'Chef', trackingStatus:'Confirmed'}); sendPushNotification("👨‍🍳 Start Cooking!", "Order ID: " + o.orderId, "chef"); res.redirect('/admin/orders'); });
 router.post('/admin/cancel/:id', isAdmin, async (req, res) => { const o = await Order.findByIdAndUpdate(req.params.id, {isCancelled:true, trackingStatus:'Cancelled', cancelReason:'Admin: '+req.body.reason}); sendPushNotification("❌ Order Cancelled", "Reason: " + req.body.reason, "customer", o.phone); sendPushNotification("🚨 STOP COOKING", "Order " + o.orderId + " Cancelled!", "chef"); res.redirect('/admin/orders'); });
 
 router.get('/admin/confirm', isAdmin, async (req, res) => {
     const orders = await Order.find({workflow:'Delivered'});
-    let html = orders.map(o => '<div class="card"><b>'+o.orderId+'</b> | '+o.customerName+'<br>₹'+o.totalPrice+'<form action="/admin/resolve/'+o._id+'" method="POST" style="margin-top:10px;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button class="btn-green" style="width:100%;">FINAL CONFIRM ✅</button></form></div>').join('');
-    res.send(head + nav + '<h2 style="padding:0 20px;">Pending Confirmations</h2>' + (html || '<p style="padding:0 20px; color:#666;">Clean.</p>') + '</body></html>');
+    const renderConfirm = (list) => list.map(o => '<div class="card"><b>'+o.orderId+'</b> | '+o.customerName+'<br>₹'+o.totalPrice+'<form action="/admin/resolve/'+o._id+'" method="POST" style="margin-top:10px;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button class="btn-green" style="width:100%;">FINAL CONFIRM ✅</button></form></div>').join('');
+    
+    const cafeHtml = renderConfirm(orders.filter(o => o.orderType !== 'Delivery'));
+    const delHtml = renderConfirm(orders.filter(o => o.orderType === 'Delivery'));
+
+    res.send(head + nav + '<h2 style="padding:0 20px; color:#4f46e5;"><i class="fa-solid fa-utensils"></i> Confirmations - Dine-In</h2>' + (cafeHtml || '<p style="padding:0 20px; color:#666;">Clean.</p>') + '<h2 style="padding:0 20px; color:#10b981; margin-top:30px;"><i class="fa-solid fa-motorcycle"></i> Confirmations - Delivery</h2>' + (delHtml || '<p style="padding:0 20px; color:#666;">Clean.</p>') + '<br><br></body></html>');
 });
 router.post('/admin/resolve/:id', isAdmin, async (req, res) => {
     const o = await Order.findByIdAndUpdate(req.params.id, {workflow:'Resolved', trackingStatus:'Completed'});
@@ -958,7 +965,14 @@ router.get('/admin/delivery-boys', isAdmin, async (req, res) => {
     let boysHtml = boys.map(b => `
         <div class="card" style="margin-bottom:15px; border-left:5px solid #3b82f6;">
             <h3 style="margin-top:0; color:#111827;">${b.name} <span style="font-size:0.8rem; background:${b.isActive?'#10b981':'#ef4444'}; color:#fff; padding:2px 8px; border-radius:10px;">${b.isActive?'Active':'Disabled'}</span></h3>
-            <p style="margin:5px 0; color:#4b5563;"><b>Username:</b> ${b.username} | <b>PIN:</b> ****</p>
+            <p style="margin:5px 0; color:#4b5563;"><b>Username:</b> ${b.username}</p>
+            <form action="/admin/edit-boy-pin" method="POST" style="margin:5px 0; display:flex; gap:10px; align-items:center;">
+                <input type="hidden" name="_csrf" value="${req.csrfToken()}">
+                <input type="hidden" name="id" value="${b._id}">
+                <input type="password" name="newPin" placeholder="New PIN" class="form-input" style="width:100px; margin:0; padding:6px;" required>
+                <input type="password" name="adminKey" placeholder="Admin Pass" class="form-input" style="width:120px; margin:0; padding:6px;" required>
+                <button type="submit" style="background:#3b82f6; color:white; border:none; padding:8px 12px; border-radius:5px; cursor:pointer; font-weight:bold;">Update PIN</button>
+            </form>
             <p style="margin:5px 0; color:#4b5563;"><b>Payment Model:</b> ${b.paymentModel} (₹${b.paymentValue})</p>
             <p style="margin:5px 0 15px 0; color:#10b981; font-weight:bold;">Total Delivered: ${b.totalCompletedOrders} Orders</p>
             <form action="/admin/del-boy" method="POST" style="margin:0;" onsubmit="return confirm('Delete this delivery boy?');">
@@ -1010,6 +1024,13 @@ router.post('/admin/add-boy', isAdmin, async (req, res) => {
         paymentModel: req.body.paymentModel,
         paymentValue: Number(req.body.paymentValue)
     }).save();
+    res.redirect('/admin/delivery-boys');
+});
+
+router.post('/admin/edit-boy-pin', isAdmin, async (req, res) => {
+    const a = await Admin.findOne({password:req.body.adminKey}); 
+    if(!a) return res.send('<script>alert("Wrong Admin Password!"); window.location="/admin/delivery-boys";</script>');
+    await DeliveryBoy.findByIdAndUpdate(req.body.id, { pin: await hashPassword(req.body.newPin) });
     res.redirect('/admin/delivery-boys');
 });
 

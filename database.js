@@ -192,6 +192,8 @@ const DeliveryBoy = mongoose.model('DeliveryBoy', new mongoose.Schema({
     paymentModel: { type: String, enum: ['Monthly', 'PerOrderFixed', 'PerOrderCommission'], default: 'Monthly' },
     paymentValue: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true },
+    isAvailable: { type: Boolean, default: true },
+    workPreference: { type: String, enum: ['Cafe', 'Delivery', 'Both'], default: 'Both' },
     totalCompletedOrders: { type: Number, default: 0 },
     createdAt: { type: Date, default: Date.now }
 }));
