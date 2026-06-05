@@ -972,7 +972,10 @@ router.get('/account', async (req, res) => {
             }
         }
 
+        let activeTrackingId = null;
+
         function showLiveTracking(id, status) {
+            activeTrackingId = id;
             document.getElementById('trackTitle').innerText = 'Order ID: ' + id;
             
             if (trackingInterval) clearInterval(trackingInterval);
@@ -1040,10 +1043,11 @@ router.get('/account', async (req, res) => {
         }
 
         async function trackCoords(id) {
+            if (activeTrackingId !== id) return;
             try {
                 let res = await fetch('/api/track/coords?id=' + id);
                 let d = await res.json();
-                if (!d.s) return;
+                if (!d.s || activeTrackingId !== id) return;
                 
                 updateTimeline(d.status);
 
@@ -1078,7 +1082,7 @@ router.get('/account', async (req, res) => {
                     }
                 }
 
-                if (d.status === 'On the Way' && d.lat && d.lng) {
+                if (d.type === 'Delivery' && d.status === 'On the Way' && d.lat && d.lng) {
                     document.getElementById('map').style.display = 'block';
                     
                     if (!map) {
@@ -1224,6 +1228,7 @@ router.get('/api/track/coords', async (req, res) => {
         res.json({
             s: true,
             status: o.isCancelled ? 'Cancelled' : o.trackingStatus,
+            type: o.orderType,
             lat: o.deliveryBoyLat,
             lng: o.deliveryBoyLng,
             cafeLat: config.latitude,
@@ -1332,7 +1337,12 @@ router.post('/submit-order', async (req, res) => {
             await new Customer({phone: req.body.phone, name: req.body.name, totalOrders: 1}).save();
         }
     }
-    await new Order({ orderId: oId, customerName: req.body.name, phone: req.body.phone, tableNo: req.body.loc, orderType: req.body.type, paymentMethod: req.body.pay, items, totalPrice: finalAmt }).save();
+    let finalLoc = req.body.loc;
+    if (req.body.type === 'Cafe' && finalLoc && !finalLoc.toLowerCase().includes('table')) {
+        finalLoc = 'Table ' + finalLoc;
+    }
+    
+    await new Order({ orderId: oId, customerName: req.body.name, phone: req.body.phone, tableNo: finalLoc, orderType: req.body.type, paymentMethod: req.body.pay, items, totalPrice: finalAmt }).save();
     sendPushNotification("🍔 New Order!", "ID: " + oId + " received.", "admin");
     res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"); body{background:#f9fafb; color:#111827; font-family:"Poppins", sans-serif; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; padding:20px; box-sizing:border-box;} .card{background:#ffffff; padding:40px; border-radius:12px; border:1px solid #e5e7eb; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05); text-align:center; max-width:450px; width:100%;} h2{margin-top:0; color:#10b981;} p{color:#4b5563; line-height:1.5; margin-bottom:20px;} .btn{background:#4f46e5; color:#fff; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:600; display:inline-block; transition:0.2s;} .btn:hover{background:#3730a3;}</style></head><body><div class="card"><h2>Order Placed! ✅</h2><p>Your Order ID is</p><h1 style="color:#111827; margin:10px 0; font-family:\'Bebas Neue\', sans-serif; font-size:3rem; letter-spacing:1px;">' + oId + '</h1><p>Use this ID to track your order status in the app.</p><a href="/" class="btn">⬅ Back to Home</a></div></body></html>');
 });
