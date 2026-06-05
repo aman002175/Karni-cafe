@@ -67,7 +67,7 @@ router.get('/admin/orders', isAdmin, async (req, res) => {
     const cafeHtml = renderOrders(orders.filter(o => o.orderType !== 'Delivery'));
     const delHtml = renderOrders(orders.filter(o => o.orderType === 'Delivery'));
 
-    res.send(head.replace('</head>', '<meta http-equiv="refresh" content="5"></head>') + nav + '<h2 style="padding:0 20px; color:#4f46e5;"><i class="fa-solid fa-utensils"></i> Live Inquiries - Dine-In</h2>' + (cafeHtml || '<p style="padding:0 20px; color:#666;">No dine-in orders.</p>') + '<h2 style="padding:0 20px; color:#10b981; margin-top:30px;"><i class="fa-solid fa-motorcycle"></i> Live Inquiries - Delivery</h2>' + (delHtml || '<p style="padding:0 20px; color:#666;">No delivery orders.</p>') + '<br><br></body></html>');
+    res.send(head.replace('</head>', '<meta http-equiv="refresh" content="15"></head>') + nav + '<h2 style="padding:0 20px; color:#4f46e5;"><i class="fa-solid fa-utensils"></i> Live Inquiries - Dine-In</h2>' + (cafeHtml || '<p style="padding:0 20px; color:#666;">No dine-in orders.</p>') + '<h2 style="padding:0 20px; color:#10b981; margin-top:30px;"><i class="fa-solid fa-motorcycle"></i> Live Inquiries - Delivery</h2>' + (delHtml || '<p style="padding:0 20px; color:#666;">No delivery orders.</p>') + '<br><br></body></html>');
 });
 router.post('/admin/push/:id', isAdmin, async (req, res) => { 
     const o = await Order.findById(req.params.id);

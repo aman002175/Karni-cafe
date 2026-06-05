@@ -185,7 +185,7 @@ router.get('/del/dash', async (req, res) => {
         </div>`;
     }).join('');
     
-    res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="refresh" content="5"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"><style>body{background:#f9fafb; font-family:sans-serif; margin:0; color:#111827;}</style>' + osScript + '</head><body>' + navHtml + (html||'<p style="color:#6b7280; text-align:center; margin-top:50px; font-weight:600;">No active deliveries or pickups.</p>') + '</body></html>');
+    res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="refresh" content="15"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"><style>body{background:#f9fafb; font-family:sans-serif; margin:0; color:#111827;}</style>' + osScript + '</head><body>' + navHtml + (html||'<p style="color:#6b7280; text-align:center; margin-top:50px; font-weight:600;">No active deliveries or pickups.</p>') + '</body></html>');
 });
 
 router.post('/del/accept/:id', async (req, res) => {

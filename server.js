@@ -16,10 +16,10 @@ app.use(helmet({
     crossOriginEmbedderPolicy: false,       // Required for OneSignal SDK to load
 }));
 
-// 🛡️ SECURITY SHIELD 2: Anti-DDoS Rate Limiter (15 mins window, max 200 requests)
+// 🛡️ SECURITY SHIELD 2: Anti-DDoS Rate Limiter (15 mins window, max 2000 requests)
 const limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 200,
+    max: 2000,
     standardHeaders: true,
     legacyHeaders: false,
     message: '<html><body style="background:#0a0b10; color:#e74c3c; display:flex; justify-content:center; align-items:center; height:100vh; text-align:center;"><h2>🚨 TOO MANY REQUESTS<br><span style="color:#aaa; font-size:1rem;">IP Blocked for 15 mins (Anti-DDoS).</span></h2></body></html>'
