@@ -35,12 +35,23 @@ router.post(ADMIN_AUTH, async (req, res) => { try { const a = await Admin.findOn
 
 router.get('/admin/orders', isAdmin, async (req, res) => {
     const orders = await Order.find({ workflow: 'Admin' });
+    const packagedItemsDb = await MenuItem.find({ isPackaged: true }).select('name');
+    const packagedNames = packagedItemsDb.map(i => i.name);
+
     const renderOrders = (list) => list.map(o => {
         let locUI = o.tableNo.startsWith('http')
             ? '<a href="'+o.tableNo+'" target="_blank" style="color:#3b82f6; text-decoration:underline; font-weight:bold;"><i class="fa-solid fa-map-location-dot"></i> Open Map</a>'
             : 'Loc: ' + o.tableNo;
 
-        return '<div class="card"><div style="display:flex; justify-content:space-between; color:#6b7280; font-size:0.8rem;"><span>'+o.orderId+'</span></div><h3 style="margin:5px 0;">'+o.customerName+' ('+o.phone+')</h3><p style="margin:5px 0; color:#4b5563;">'+locUI+'</p><div style="background:#f3f4f6; padding:10px; border-radius:8px; margin-bottom:10px; color:#374151; border:1px solid #e5e7eb;">'+o.items.map(i=>i.name+' x'+i.qty).join('<br>')+'</div><div style="display:flex; justify-content:space-between; align-items:center;"><b style="color:#111827; font-size:1.2rem;">₹'+o.totalPrice+'</b><div style="display:flex; gap:10px;">' +
+        let allPackaged = o.items.length > 0 && o.items.every(i => packagedNames.includes(i.name));
+        let btnHtml = allPackaged ? '<button class="btn-green" style="background:#8b5cf6;">Dispatch 📦</button>' : '<button class="btn-green">Chef 👨‍🍳</button>';
+
+        let itemsHtml = o.items.map(i => {
+            let pFlag = packagedNames.includes(i.name) ? ' <span style="font-size:0.7rem; background:#e0e7ff; color:#4338ca; padding:2px 6px; border-radius:10px; font-weight:bold;">📦 Packed</span>' : '';
+            return i.name + pFlag + ' x' + i.qty;
+        }).join('<br>');
+
+        return '<div class="card"><div style="display:flex; justify-content:space-between; color:#6b7280; font-size:0.8rem;"><span>'+o.orderId+'</span></div><h3 style="margin:5px 0;">'+o.customerName+' ('+o.phone+')</h3><p style="margin:5px 0; color:#4b5563;">'+locUI+'</p><div style="background:#f3f4f6; padding:10px; border-radius:8px; margin-bottom:10px; color:#374151; border:1px solid #e5e7eb; line-height:1.6;">'+itemsHtml+'</div><div style="display:flex; justify-content:space-between; align-items:center;"><b style="color:#111827; font-size:1.2rem;">₹'+o.totalPrice+'</b><div style="display:flex; gap:10px;">' +
             '<form action="/admin/cancel/'+o._id+'" method="POST" id="cf-'+o._id+'" style="margin:0;">' +
                 '<input type="hidden" name="_csrf" value="'+req.csrfToken()+'">' +
                 '<input type="hidden" name="reason" id="cr-'+o._id+'">' +
@@ -48,7 +59,7 @@ router.get('/admin/orders', isAdmin, async (req, res) => {
             '</form>' +
             '<form action="/admin/push/'+o._id+'" method="POST" style="margin:0;">' +
                 '<input type="hidden" name="_csrf" value="'+req.csrfToken()+'">' +
-                '<button class="btn-green">Chef 👨‍🍳</button>' +
+                btnHtml +
             '</form>' +
             '</div></div></div></div>';
     }).join('');
