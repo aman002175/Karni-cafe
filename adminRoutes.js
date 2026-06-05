@@ -68,22 +68,42 @@ router.get('/admin/orders', isAdmin, async (req, res) => {
     const delHtml = renderOrders(orders.filter(o => o.orderType === 'Delivery'));
 
     const alarmScript = orders.length > 0 ? `
-    <audio id="orderAlarm" src="https://actions.google.com/sounds/v1/alarms/phone_ring.ogg" preload="auto"></audio>
+    <audio id="orderAlarm" src="https://actions.google.com/sounds/v1/alarms/phone_ring.ogg" preload="auto" loop></audio>
     <script>
         document.addEventListener("DOMContentLoaded", function() {
             let alarm = document.getElementById("orderAlarm");
-            let playPromise = alarm.play();
-            if (playPromise !== undefined) {
-                playPromise.catch(error => {
-                    let btn = document.createElement('button');
-                    btn.innerHTML = '🔊 TAP TO ENABLE NEW ORDER ALARM';
-                    btn.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;z-index:9999;background:rgba(239, 68, 68, 0.9);color:white;font-size:2rem;font-weight:bold;border:none;cursor:pointer;';
-                    btn.onclick = function() { alarm.play(); document.body.removeChild(btn); };
-                    document.body.appendChild(btn);
-                });
+            let alarmEnabled = localStorage.getItem("karniAlarmEnabled");
+
+            function tryPlay() {
+                let p = alarm.play();
+                if (p !== undefined) {
+                    p.then(() => { localStorage.setItem("karniAlarmEnabled", "true"); }).catch(() => { showBtn(); });
+                }
+            }
+
+            function showBtn() {
+                if (document.getElementById("alarmBtn")) return;
+                let btn = document.createElement("button");
+                btn.id = "alarmBtn";
+                btn.innerHTML = "🔊 TAP TO ENABLE NEW ORDER ALARM";
+                btn.style.cssText = "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9999;background:#ef4444;color:white;font-size:1.3rem;font-weight:bold;border:none;cursor:pointer;padding:25px 40px;border-radius:15px;box-shadow:0 10px 30px rgba(239,68,68,0.5);";
+                btn.onclick = function() {
+                    alarm.play();
+                    localStorage.setItem("karniAlarmEnabled", "true");
+                    btn.remove();
+                };
+                document.body.appendChild(btn);
+            }
+
+            if (alarmEnabled === "true") {
+                tryPlay();
+            } else {
+                showBtn();
             }
         });
-    </script>` : '';
+    </script>` : `<script>localStorage.removeItem("karniAlarmEnabled");</script>`;
+
+    const noOrderAlarmClear = orders.length === 0 ? '' : '';
 
     res.send(head.replace('</head>', '<meta http-equiv="refresh" content="15"></head>') + nav + '<h2 style="padding:0 20px; color:#4f46e5;"><i class="fa-solid fa-utensils"></i> Live Inquiries - Dine-In</h2>' + (cafeHtml || '<p style="padding:0 20px; color:#666;">No dine-in orders.</p>') + '<h2 style="padding:0 20px; color:#10b981; margin-top:30px;"><i class="fa-solid fa-motorcycle"></i> Live Inquiries - Delivery</h2>' + (delHtml || '<p style="padding:0 20px; color:#666;">No delivery orders.</p>') + alarmScript + '<br><br></body></html>');
 });
