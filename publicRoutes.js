@@ -1255,96 +1255,152 @@ router.post('/api/cancel', async (req, res) => {
 });
 
 router.post('/submit-order', async (req, res) => {
-    if (!req.body.name || req.body.name.trim() === '' || !req.body.phone || req.body.phone.trim().length !== 10) {
-        return res.send('<script>alert("Invalid details provided. Please fill out all fields correctly."); window.location="/";</script>');
-    }
-    if (!req.body.loc || req.body.loc.trim() === '') {
-        return res.send('<script>alert("Table Number or Location is required!"); window.location="/";</script>');
-    }
-    if (!req.body.cart || req.body.cart === '{}') {
-        return res.send('<script>alert("Cart is empty!"); window.location="/";</script>');
-    }
-    const existing = await Customer.findOne({phone: req.body.phone});
-    if(existing && existing.isBlocked && existing.blockUntil > new Date()) return res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"); body{background:#f9fafb; color:#111827; font-family:"Poppins", sans-serif; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; padding:20px; box-sizing:border-box;} .card{background:#ffffff; padding:40px; border-radius:12px; border:1px solid #e5e7eb; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05); text-align:center; max-width:450px; width:100%;} h2{margin-top:0; color:#ef4444;} p{color:#4b5563; line-height:1.5; margin-bottom:25px;} .btn{background:#4f46e5; color:#fff; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:600; display:inline-block; transition:0.2s;} .btn:hover{background:#3730a3;}</style></head><body><div class="card"><h2>🚫 Account Blocked</h2><p>Your account has been temporarily blocked due to excessive cancellations.</p><a href="/" class="btn">Back to Menu</a></div></body></html>');
-    
-    // Check Delivery Radius limit bounds
-    const config = await StoreSetting.findOne({appId:'karni_core'});
-    if (req.body.type === 'Delivery') {
-        let lat = req.body.lat ? parseFloat(req.body.lat) : null;
-        let lng = req.body.lng ? parseFloat(req.body.lng) : null;
-        if (!lat || !lng) {
-            // parse from maps query url
-            const match = (req.body.loc || '').match(/q=(-?\d+\.\d+),(-?\d+\.\d+)/) || (req.body.loc || '').match(/place\/(-?\d+\.\d+),(-?\d+\.\d+)/);
-            if (match) {
-                lat = parseFloat(match[1]);
-                lng = parseFloat(match[2]);
-            }
+    try {
+        if (!req.body.name || req.body.name.trim() === '' || !req.body.phone || req.body.phone.trim().length !== 10 || isNaN(Number(req.body.phone))) {
+            return res.send('<script>alert("Invalid details provided. Please fill out all fields correctly."); window.location="/";</script>');
         }
-        if (lat && lng && config.latitude && config.longitude) {
-            const dist = getDistanceKm(lat, lng, config.latitude, config.longitude);
-            if (dist > config.deliveryRadiusKm) {
-                return res.send(`<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"); body{background:#f9fafb; color:#111827; font-family:"Poppins", sans-serif; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; padding:20px; box-sizing:border-box;} .card{background:#ffffff; padding:40px; border-radius:12px; border:1px solid #e5e7eb; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05); text-align:center; max-width:500px; width:100%;} h1{margin-top:0; color:#ef4444; font-size:2rem;} p{color:#4b5563; line-height:1.6; margin-bottom:25px;} .btn{background:#4f46e5; color:#fff; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:600; display:inline-block; transition:0.2s;} .btn:hover{background:#3730a3;}</style></head><body><div class="card"><h1>We Apologize! 🙏</h1><p>Karni Cafe home delivery service is currently limited within a <b>${config.deliveryRadiusKm} Km</b> radius.<br>Your address is approximately <b>${dist.toFixed(2)} Km</b> away, which is outside our active delivery zone.</p><a href="/" class="btn">⬅ Back to Menu</a></div></body></html>`);
-            }
+        if (!req.body.loc || req.body.loc.trim() === '') {
+            return res.send('<script>alert("Table Number or Location is required!"); window.location="/";</script>');
         }
-    }
-
-    // Process coins redemption
-    let finalAmt = parseFloat(req.body.amt);
-    if (req.body.redeemCoins === 'true' && req.user) {
-        const cust = await Customer.findOne({ googleId: req.user.googleId });
-        const redeemThreshold = config.coinRedeemThreshold || 100;
-        if (cust && cust.coins >= redeemThreshold) {
-            cust.coins -= redeemThreshold;
-            cust.coinsRedeemed = (cust.coinsRedeemed || 0) + redeemThreshold;
-            await cust.save();
-            // Server side verification of total amount reduction
-            finalAmt = Math.max(0, finalAmt - redeemThreshold);
+        if (!req.body.cart || req.body.cart === '{}') {
+            return res.send('<script>alert("Cart is empty!"); window.location="/";</script>');
         }
-    }
-
-    const oId = 'ORD-' + Math.random().toString(36).substring(2,8).toUpperCase();
-    let items = []; let cart = JSON.parse(req.body.cart); for(let k in cart) items.push(cart[k]);
-    
-    // AI Promo Free Item injection
-    if (req.body.appliedPromoCode) {
-        let codeUsed = req.body.appliedPromoCode.toUpperCase();
-        if (config.aiPromoActive && config.aiPromoCode === codeUsed) {
-            if (config.aiPromoUsageLimit === 0 || config.aiPromoUsageCount < config.aiPromoUsageLimit) {
-                // Recalculate original total cart to check against min order
-                let baseTotal = items.reduce((acc, it) => acc + (it.price * it.qty), 0);
-                if (baseTotal >= config.aiPromoMinOrder && config.aiPromoFreeItem) {
-                    items.push({
-                        name: "🎁 FREE " + config.aiPromoFreeItem,
-                        price: 0,
-                        qty: 1
-                    });
+        const existing = await Customer.findOne({phone: req.body.phone});
+        if(existing && existing.isBlocked && existing.blockUntil > new Date()) return res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"); body{background:#f9fafb; color:#111827; font-family:"Poppins", sans-serif; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; padding:20px; box-sizing:border-box;} .card{background:#ffffff; padding:40px; border-radius:12px; border:1px solid #e5e7eb; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05); text-align:center; max-width:450px; width:100%;} h2{margin-top:0; color:#ef4444;} p{color:#4b5563; line-height:1.5; margin-bottom:25px;} .btn{background:#4f46e5; color:#fff; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:600; display:inline-block; transition:0.2s;} .btn:hover{background:#3730a3;}</style></head><body><div class="card"><h2>🚫 Account Blocked</h2><p>Your account has been temporarily blocked due to excessive cancellations.</p><a href="/" class="btn">Back to Menu</a></div></body></html>');
+        
+        // Check Delivery Radius limit bounds
+        const config = await StoreSetting.findOne({appId:'karni_core'});
+        if (req.body.type === 'Delivery') {
+            let lat = req.body.lat ? parseFloat(req.body.lat) : null;
+            let lng = req.body.lng ? parseFloat(req.body.lng) : null;
+            if (!lat || !lng) {
+                // parse from maps query url
+                const match = (req.body.loc || '').match(/q=(-?\d+\.\d+),(-?\d+\.\d+)/) || (req.body.loc || '').match(/place\/(-?\d+\.\d+),(-?\d+\.\d+)/);
+                if (match) {
+                    lat = parseFloat(match[1]);
+                    lng = parseFloat(match[2]);
                 }
-                await StoreSetting.updateOne({appId:'karni_core'}, { $inc: { aiPromoUsageCount: 1 } });
+            }
+            if (lat && lng && config.latitude && config.longitude) {
+                const dist = getDistanceKm(lat, lng, config.latitude, config.longitude);
+                if (dist > config.deliveryRadiusKm) {
+                    return res.send(`<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"); body{background:#f9fafb; color:#111827; font-family:"Poppins", sans-serif; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; padding:20px; box-sizing:border-box;} .card{background:#ffffff; padding:40px; border-radius:12px; border:1px solid #e5e7eb; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05); text-align:center; max-width:500px; width:100%;} h1{margin-top:0; color:#ef4444; font-size:2rem;} p{color:#4b5563; line-height:1.6; margin-bottom:25px;} .btn{background:#4f46e5; color:#fff; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:600; display:inline-block; transition:0.2s;} .btn:hover{background:#3730a3;}</style></head><body><div class="card"><h1>We Apologize! 🙏</h1><p>Karni Cafe home delivery service is currently limited within a <b>${config.deliveryRadiusKm} Km</b> radius.<br>Your address is approximately <b>${dist.toFixed(2)} Km</b> away, which is outside our active delivery zone.</p><a href="/" class="btn">⬅ Back to Menu</a></div></body></html>`);
+                }
             }
         }
-    }
-    if(existing) {
-        existing.totalOrders += 1; 
-        if (req.user && !existing.googleId) {
-            existing.googleId = req.user.googleId;
-            existing.email = req.user.email;
+
+        // Validate Cart and Calculate Actual Total Price from DB
+        let cartData;
+        try {
+            cartData = JSON.parse(req.body.cart);
+        } catch (e) {
+            return res.status(400).send("Invalid cart format");
         }
-        await existing.save();
-    } else {
-        if (req.user) {
-            await new Customer({phone: req.body.phone, name: req.body.name, totalOrders: 1, googleId: req.user.googleId, email: req.user.email}).save();
+        
+        let items = [];
+        let actualBaseTotal = 0;
+        const allMenu = await MenuItem.find(); // Fetch all menu items for verification
+        const menuMap = new Map();
+        allMenu.forEach(i => menuMap.set(i.name, i));
+
+        for (let k in cartData) {
+            let item = cartData[k];
+            if (!item || !item.name || typeof item.qty !== 'number' || item.qty <= 0) {
+                 return res.status(400).send("Invalid item or negative quantity detected!");
+            }
+            
+            // Extract base name to handle "Item (S)", "Item (M)" format
+            let itemName = item.name;
+            let size = 'Regular';
+            if (itemName.endsWith(' (S)')) { size = 'Small'; itemName = itemName.replace(' (S)', ''); }
+            else if (itemName.endsWith(' (M)')) { size = 'Medium'; itemName = itemName.replace(' (M)', ''); }
+            
+            const dbItem = menuMap.get(itemName);
+            if (!dbItem) {
+                return res.status(400).send(`Item not found in menu: ${itemName}`);
+            }
+
+            // Verify price
+            let correctPrice = dbItem.price;
+            if (size === 'Small' && dbItem.priceS) correctPrice = dbItem.priceS;
+            if (size === 'Medium' && dbItem.priceM) correctPrice = dbItem.priceM;
+            
+            actualBaseTotal += correctPrice * item.qty;
+            items.push({ name: item.name, price: correctPrice, qty: item.qty });
+        }
+
+        let finalAmt = actualBaseTotal;
+        
+        // Add Delivery Charge if applicable
+        if (req.body.type === 'Delivery' && finalAmt < (config.freeDeliveryThreshold || 0)) {
+            finalAmt += (config.deliveryCharge || 0);
+        }
+
+        // Apply Promo code logic
+        if (req.body.appliedPromoCode) {
+            let codeUsed = req.body.appliedPromoCode.toUpperCase();
+            if (config.aiPromoActive && config.aiPromoCode === codeUsed) {
+                if (config.aiPromoUsageLimit === 0 || config.aiPromoUsageCount < config.aiPromoUsageLimit) {
+                    if (actualBaseTotal >= config.aiPromoMinOrder) {
+                        if (config.aiPromoDiscountAmt) {
+                            finalAmt -= config.aiPromoDiscountAmt;
+                        }
+                        if (config.aiPromoFreeItem) {
+                            items.push({ name: "🎁 FREE " + config.aiPromoFreeItem, price: 0, qty: 1 });
+                        }
+                        await StoreSetting.updateOne({appId:'karni_core'}, { $inc: { aiPromoUsageCount: 1 } });
+                    }
+                }
+            } else if (config.loyalCouponCode === codeUsed && req.body.phone) {
+                const cust = await Customer.findOne({phone: req.body.phone});
+                if(cust && cust.totalOrders >= config.loyaltyThreshold) {
+                    finalAmt -= config.loyalCouponDiscount;
+                }
+            }
+        }
+
+        // Process coins redemption
+        if (req.body.redeemCoins === 'true' && req.user) {
+            const cust = await Customer.findOne({ googleId: req.user.googleId });
+            const redeemThreshold = config.coinRedeemThreshold || 100;
+            if (cust && cust.coins >= redeemThreshold) {
+                cust.coins -= redeemThreshold;
+                cust.coinsRedeemed = (cust.coinsRedeemed || 0) + redeemThreshold;
+                await cust.save();
+                finalAmt = Math.max(0, finalAmt - redeemThreshold);
+            }
+        }
+
+        finalAmt = Math.max(0, finalAmt); // Ensure final amount is never negative
+
+        const oId = 'ORD-' + Math.random().toString(36).substring(2,8).toUpperCase();
+        
+        if(existing) {
+            existing.totalOrders += 1; 
+            if (req.user && !existing.googleId) {
+                existing.googleId = req.user.googleId;
+                existing.email = req.user.email;
+            }
+            await existing.save();
         } else {
-            await new Customer({phone: req.body.phone, name: req.body.name, totalOrders: 1}).save();
+            if (req.user) {
+                await new Customer({phone: req.body.phone, name: req.body.name, totalOrders: 1, googleId: req.user.googleId, email: req.user.email}).save();
+            } else {
+                await new Customer({phone: req.body.phone, name: req.body.name, totalOrders: 1}).save();
+            }
         }
+        let finalLoc = req.body.loc;
+        if (req.body.type === 'Cafe' && finalLoc && !finalLoc.toLowerCase().includes('table')) {
+            finalLoc = 'Table ' + finalLoc;
+        }
+        
+        await new Order({ orderId: oId, customerName: req.body.name, phone: req.body.phone, tableNo: finalLoc, orderType: req.body.type, paymentMethod: req.body.pay, items, totalPrice: finalAmt }).save();
+        sendPushNotification("🍔 New Order!", "ID: " + oId + " received.", "admin");
+        res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"); body{background:#f9fafb; color:#111827; font-family:"Poppins", sans-serif; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; padding:20px; box-sizing:border-box;} .card{background:#ffffff; padding:40px; border-radius:12px; border:1px solid #e5e7eb; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05); text-align:center; max-width:450px; width:100%;} h2{margin-top:0; color:#10b981;} p{color:#4b5563; line-height:1.5; margin-bottom:20px;} .btn{background:#4f46e5; color:#fff; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:600; display:inline-block; transition:0.2s;} .btn:hover{background:#3730a3;}</style></head><body><div class="card"><h2>Order Placed! ✅</h2><p>Your Order ID is</p><h1 style="color:#111827; margin:10px 0; font-family:\'Bebas Neue\', sans-serif; font-size:3rem; letter-spacing:1px;">' + oId + '</h1><p>Use this ID to track your order status in the app.</p><a href="/" class="btn">⬅ Back to Home</a></div></body></html>');
+    } catch(err) {
+        console.error("Order submission error:", err);
+        res.status(500).send("An error occurred while processing your order. Please try again.");
     }
-    let finalLoc = req.body.loc;
-    if (req.body.type === 'Cafe' && finalLoc && !finalLoc.toLowerCase().includes('table')) {
-        finalLoc = 'Table ' + finalLoc;
-    }
-    
-    await new Order({ orderId: oId, customerName: req.body.name, phone: req.body.phone, tableNo: finalLoc, orderType: req.body.type, paymentMethod: req.body.pay, items, totalPrice: finalAmt }).save();
-    sendPushNotification("🍔 New Order!", "ID: " + oId + " received.", "admin");
-    res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"); body{background:#f9fafb; color:#111827; font-family:"Poppins", sans-serif; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; padding:20px; box-sizing:border-box;} .card{background:#ffffff; padding:40px; border-radius:12px; border:1px solid #e5e7eb; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05); text-align:center; max-width:450px; width:100%;} h2{margin-top:0; color:#10b981;} p{color:#4b5563; line-height:1.5; margin-bottom:20px;} .btn{background:#4f46e5; color:#fff; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:600; display:inline-block; transition:0.2s;} .btn:hover{background:#3730a3;}</style></head><body><div class="card"><h2>Order Placed! ✅</h2><p>Your Order ID is</p><h1 style="color:#111827; margin:10px 0; font-family:\'Bebas Neue\', sans-serif; font-size:3rem; letter-spacing:1px;">' + oId + '</h1><p>Use this ID to track your order status in the app.</p><a href="/" class="btn">⬅ Back to Home</a></div></body></html>');
 });
 
 router.get('/terms', (req, res) => res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"); body{background:#f9fafb; color:#111827; font-family:"Poppins", sans-serif; padding:30px; display:flex; justify-content:center; align-items:center; min-height:100vh; box-sizing:border-box;} .card{background:#ffffff; padding:40px; border-radius:12px; border:1px solid #e5e7eb; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05); max-width:600px; width:100%;} h1{margin-top:0; color:#111827;} .btn{background:#4f46e5; color:#fff; text-decoration:none; padding:10px 20px; border-radius:8px; font-weight:600; display:inline-block; margin-top:20px;}</style></head><body><div class="card"><h1>Terms of Service</h1><p>Welcome to Karni Cafe. By placing orders through our website, you agree to our terms. All payments must be made at the counter or via online UPI during order confirmation. Cancellation is only allowed when order is "In Queue".</p><a href="/" class="btn">⬅ Back</a></div></body></html>'));
