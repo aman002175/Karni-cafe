@@ -31,27 +31,39 @@ router.post('/api/ai-chat', async (req, res) => {
             }
         });
 
+        let promos = "";
+        if (config.couponCode && config.couponDiscount > 0) promos += `- Normal Coupon: ${config.couponCode} (₹${config.couponDiscount} OFF on orders above ₹${config.minOrderValue || 0})\n`;
+        if (config.aiPromoActive && config.aiPromoCode) promos += `- Secret AI Promo: ${config.aiPromoCode} (₹${config.aiPromoDiscount} OFF)\n`;
+        if (config.loyalCouponCode) promos += `- VIP Coupon: ${config.loyalCouponCode} (₹${config.loyalCouponDiscount} OFF for VIPs)\n`;
+
         const systemInstruction = `You are Karni Cafe AI Assistant.
 Speak politely in Hinglish (Hindi + English). Be enthusiastic and concise.
+
 Here is the cafe's current menu:
 ${menuText}
+
+Active Promo Codes (Suggest these to customers to make them happy!):
+${promos || "No active promos right now."}
 
 The user's current cart is:
 ${JSON.stringify(req.body.cart || {})}
 
-YOUR REQUIRED RESPONSE FORMAT:
-You MUST respond with a pure JSON object. No markdown wrappers.
+YOUR REQUIRED RESPONSE FORMAT (Pure JSON ONLY):
 {
   "reply": "Your conversational reply.",
   "cartUpdates": { "Item Base Name (Size if any)": { "name": "Item Base Name", "qty": 1, "price": 100, "size": "S" } },
-  "triggerCheckout": false
+  "triggerCheckout": false,
+  "customerData": { "name": "", "phone": "", "type": "Dine-in or Delivery", "address": "" }
 }
 
 Rules for cartUpdates:
-- Return the ENTIRE desired cart state. The frontend will REPLACE the old cart with what you provide here.
+- Return the ENTIRE desired cart state.
+- Size format MUST exactly match the initials: (S), (M), (L). DO NOT use (Small) or (Medium). Example: "Mountain Dew (S)".
 - If the cart is not changing, just echo back their current cart.
-- Key format: "ItemName (Size)" or just "ItemName". e.g., "Slice (S)" or "Farmhouse Pizza (M)".
-- "triggerCheckout" should be true ONLY if the user says "Place order", "Checkout", or explicitly confirms.`;
+
+Checkout Rules:
+- Before setting "triggerCheckout" to true, you MUST ask the user for their Name, WhatsApp Number, and Order Type (Dine-in Table Number OR Delivery Address).
+- Once they provide these details, say "Perfect, I am placing your order!" and set "triggerCheckout": true.`;
 
         const response = await ai.models.generateContent({
             model: 'gemini-2.5-flash',

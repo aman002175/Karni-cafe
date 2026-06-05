@@ -653,6 +653,15 @@ router.get('/', checkActive, async (req, res) => {
                             document.querySelectorAll('.qty-box span').forEach(el => el.innerText = '0');
                             updateBar();
                         }
+                        if(data.customerData) {
+                            if(data.customerData.name) document.querySelector('input[name="name"]').value = data.customerData.name;
+                            if(data.customerData.phone) document.getElementById('phIn').value = data.customerData.phone;
+                            if(data.customerData.type) {
+                                if(data.customerData.type.toLowerCase().includes('delivery')) setType('Delivery');
+                                else setType('Cafe');
+                            }
+                            if(data.customerData.address) document.getElementById('locIn').value = data.customerData.address;
+                        }
                         if(data.triggerCheckout === true) {
                             document.getElementById('orderModal').style.display = 'block';
                         }
