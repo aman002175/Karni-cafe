@@ -86,7 +86,7 @@ router.post('/admin/push/:id', isAdmin, async (req, res) => {
     if (allPackaged) {
         // Skip Chef -> Go to Serving / Delivered
         if (o.orderType === 'Delivery') {
-            await Order.findByIdAndUpdate(o._id, { workflow: 'Delivered', trackingStatus: 'Out for Delivery' });
+            await Order.findByIdAndUpdate(o._id, { workflow: 'Serving', trackingStatus: 'Ready' });
             sendPushNotification("🛵 New Delivery (Packaged Only)", "Order ID: " + o.orderId, "delivery");
         } else {
             await Order.findByIdAndUpdate(o._id, { workflow: 'Serving', trackingStatus: 'Ready to Serve' });

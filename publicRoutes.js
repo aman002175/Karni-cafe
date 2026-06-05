@@ -1016,20 +1016,20 @@ router.get('/account', async (req, res) => {
                 document.getElementById('step-confirmed').classList.add('active');
                 document.getElementById('step-cooking').classList.add('active');
                 document.getElementById('step-cooking').classList.add('tracking-cooking-pulse');
-            } else if(status === 'Ready' || status === 'Serving') {
+            } else if(status === 'Ready' || status === 'Serving' || status === 'Ready to Serve') {
                 progress = 58.3;
                 document.getElementById('step-queue').classList.add('active');
                 document.getElementById('step-confirmed').classList.add('active');
                 document.getElementById('step-cooking').classList.add('active');
                 document.getElementById('step-ready').classList.add('active');
-            } else if(status === 'On the Way') {
+            } else if(status === 'On the Way' || status === 'Out for Delivery') {
                 progress = 75;
                 document.getElementById('step-queue').classList.add('active');
                 document.getElementById('step-confirmed').classList.add('active');
                 document.getElementById('step-cooking').classList.add('active');
                 document.getElementById('step-ready').classList.add('active');
                 document.getElementById('step-ontheway').classList.add('active');
-            } else if(status === 'Delivered') {
+            } else if(status === 'Delivered' || status === 'Completed' || status === 'Resolved') {
                 progress = 100;
                 document.getElementById('step-queue').classList.add('active');
                 document.getElementById('step-confirmed').classList.add('active');

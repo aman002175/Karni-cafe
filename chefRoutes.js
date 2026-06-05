@@ -30,7 +30,21 @@ router.get('/chef/dash', async (req, res) => {
 
 router.get('/chef/history', async (req, res) => {
     if(!req.session.c) return res.redirect('/kitchen');
-    const o = await Order.find({ workflow: { $in: ['Serving', 'Delivered', 'Resolved'] } }).sort({ date: -1 }).limit(50);
+    const packagedItemsDb = await MenuItem.find({ isPackaged: true }).select('name');
+    const packagedNames = packagedItemsDb.map(i => i.name);
+    const oRaw = await Order.find({ workflow: { $in: ['Serving', 'Delivered', 'Resolved'] } }).sort({ date: -1 }).limit(150);
+    const o = oRaw.filter(x => {
+        if (!x.items || x.items.length === 0) return true;
+        let allPackaged = true;
+        for (let item of x.items) {
+            if (!packagedNames.includes(item.name)) {
+                allPackaged = false;
+                break;
+            }
+        }
+        return !allPackaged;
+    }).slice(0, 50);
+
     let html = o.map(x => {
         let itemList = (x.items && x.items.length) ? x.items.map(i => `<div style="display:flex; justify-content:space-between; border-bottom:1px dashed #e5e7eb; padding:5px 0; color:#374151; font-size:0.95rem;"><span>${i.name}</span><b style="color:#6b7280;">x${i.qty}</b></div>`).join('') : '';
         return `<div style="background:#fff; padding:15px; margin:15px; border-radius:12px; border:1px solid #e5e7eb;">
@@ -54,7 +68,7 @@ router.post('/chef/ready/:id', async (req, res) => {
     const o = await Order.findById(req.params.id);
     if(o) {
         if (o.orderType === 'Delivery') {
-            await Order.findByIdAndUpdate(o._id, { workflow: 'Delivered', trackingStatus: 'Out for Delivery' });
+            await Order.findByIdAndUpdate(o._id, { workflow: 'Serving', trackingStatus: 'Ready' });
             sendPushNotification("🛵 Parcel Ready!", "Pick up order: " + o.orderId, "delivery");
         } else {
             await Order.findByIdAndUpdate(o._id, { workflow: 'Serving', trackingStatus: 'Ready to Serve' });

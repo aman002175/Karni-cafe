@@ -202,7 +202,7 @@ router.post('/del/accept/:id', async (req, res) => {
     await Order.findByIdAndUpdate(req.params.id, {
         deliveryBoyAccepted: true,
         deliveryBoyId: req.session.deliveryBoyId,
-        trackingStatus: 'On the Way'
+        trackingStatus: o.orderType === 'Delivery' ? 'On the Way' : 'Serving'
     });
     sendPushNotification("🛵 Order Dispatched!", "Your order " + o.orderId + " is on the way.", "customer", o.phone);
     res.redirect('/del/dash');
