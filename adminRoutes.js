@@ -235,7 +235,9 @@ router.get('/admin/inventory', isAdmin, async (req, res) => {
     let html = items.map(i => {
         let avgRating = i.ratingCount > 0 ? (i.ratingSum / i.ratingCount).toFixed(1) : 'No reviews';
         let starsStr = i.ratingCount > 0 ? `⭐️ ${avgRating} (${i.ratingCount} reviews)` : 'No reviews yet';
-        return '<div class="card"><div style="display:flex; align-items:center; gap:15px;"><img src="'+(i.img||'')+'" style="width:60px; height:60px; border-radius:8px; object-fit:cover; border:1px solid #e5e7eb;"><div style="flex:1;"><b>'+i.name+'</b><br><small style="color:#6b7280;">₹'+i.price+' | '+i.category+'</small><br><small style="color:#888;">Rating: '+starsStr+'</small><br><small style="color:#888;">'+(i.desc||'')+'</small></div><form action="/admin/del-item/'+i._id+'" method="POST" style="margin:0;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button class="btn-red" style="padding:10px; width:45px;">🗑️</button></form></div></div>';
+        let pColor = i.isPackaged ? '#10b981' : '#9ca3af';
+        let pForm = '<form action="/admin/toggle-pkg/'+i._id+'" method="POST" style="margin:0;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button class="btn" style="background:'+pColor+'; padding:10px; width:45px;" title="Toggle Packaged (Skip Chef)">📦</button></form>';
+        return '<div class="card"><div style="display:flex; align-items:center; gap:15px;"><img src="'+(i.img||'')+'" style="width:60px; height:60px; border-radius:8px; object-fit:cover; border:1px solid #e5e7eb;"><div style="flex:1;"><b>'+i.name+'</b><br><small style="color:#6b7280;">₹'+i.price+' | '+i.category+'</small><br><small style="color:#888;">Rating: '+starsStr+'</small><br><small style="color:#888;">'+(i.desc||'')+'</small></div><div style="display:flex; gap:10px;">'+pForm+'<form action="/admin/del-item/'+i._id+'" method="POST" style="margin:0;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button class="btn-red" style="padding:10px; width:45px;">🗑️</button></form></div></div></div>';
     }).join('');
     res.send(head + nav + '<div style="padding:20px;"><h2>Stock Management</h2>' +
         '<form action="/admin/add-item" method="POST" enctype="multipart/form-data" class="card" id="addForm">' +
@@ -265,6 +267,8 @@ router.get('/admin/inventory', isAdmin, async (req, res) => {
 });
 router.post('/admin/add-item', isAdmin, upload.single('image'), async (req, res) => { let img = req.file ? req.file.path : ''; await new MenuItem({ name:req.body.name, desc:req.body.desc, price:req.body.price, priceS:req.body.pS||0, priceM:req.body.pM||0, priceL:req.body.pL||0, category:req.body.category, isPackaged: req.body.isPackaged === 'on', img }).save(); res.redirect('/admin/inventory'); });
 router.post('/admin/del-item/:id', isAdmin, async (req, res) => { await MenuItem.findByIdAndDelete(req.params.id); res.redirect('/admin/inventory'); });
+router.post('/admin/toggle-pkg/:id', isAdmin, async (req, res) => { const it = await MenuItem.findById(req.params.id); if(it){ it.isPackaged = !it.isPackaged; await it.save(); } res.redirect('/admin/inventory'); });
+
 
 router.get('/admin/marketing', isAdmin, async (req, res) => {
     const c = await StoreSetting.findOne({appId:'karni_core'}); const banners = await Banner.find();
