@@ -6,11 +6,12 @@ const { StoreSetting, MenuItem } = require('./database');
 router.post('/api/ai-chat', async (req, res) => {
     try {
         const config = await StoreSetting.findOne({ appId: 'karni_core' });
-        if (!config || !config.enableAiChatbot || !config.geminiApiKey) {
+        const apiKey = process.env.GEMINI_API_KEY || config.geminiApiKey;
+        if (!config || !config.enableAiChatbot || !apiKey) {
             return res.json({ error: "Chatbot is currently offline." });
         }
 
-        const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
+        const ai = new GoogleGenAI({ apiKey: apiKey });
         
         // Fetch Menu
         const menuItems = await MenuItem.find();
