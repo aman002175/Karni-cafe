@@ -189,7 +189,8 @@ app.get('/api/app-version', async (req, res) => {
         const config = await StoreSetting.findOne() || {};
         res.json({
             latestVersion: config.appLatestVersion || '1.0',
-            downloadUrl: config.appDownloadUrl || ''
+            downloadUrl: config.appDownloadUrl || '',
+            changelog: config.appChangelog || ''
         });
     } catch (e) {
         res.json({ latestVersion: '1.0', downloadUrl: '' });

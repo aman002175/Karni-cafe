@@ -411,11 +411,15 @@ router.get('/', checkActive, async (req, res) => {
     if (isApp) {
         appUpdateScript = `
         <div id="appUpdatePopup" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:10000; justify-content:center; align-items:center;">
-            <div class="card" style="background:#fff; max-width:350px; width:90%; text-align:center; box-sizing:border-box;">
+            <div class="card" style="background:#fff; max-width:380px; width:90%; text-align:center; box-sizing:border-box; max-height:85vh; overflow-y:auto;">
                 <div style="font-size:3rem; margin-bottom:10px;">🚀</div>
                 <h2 style="margin:10px 0; color:#111827; font-family:'Bebas Neue'; letter-spacing:1px; font-size:1.8rem;">New Update Available!</h2>
                 <p style="color:#4b5563; font-size:0.95rem; margin-bottom:5px;">Current: v${appCurrentVersion}</p>
-                <p style="color:#10b981; font-size:1.1rem; font-weight:700; margin-bottom:20px;" id="appNewVer"></p>
+                <p style="color:#10b981; font-size:1.1rem; font-weight:700; margin-bottom:10px;" id="appNewVer"></p>
+                <div id="appChangelog" style="display:none; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:12px 15px; margin-bottom:15px; text-align:left;">
+                    <p style="color:#166534; font-weight:700; font-size:0.85rem; margin:0 0 8px 0;">✨ What's New:</p>
+                    <div id="appChangelogList" style="color:#374151; font-size:0.85rem; line-height:1.7;"></div>
+                </div>
                 <a id="appDownloadBtn" href="#" class="btn-primary" style="display:block; width:100%; box-sizing:border-box; text-decoration:none; padding:14px; font-size:1.1rem;">⬇️ Download Update</a>
                 <div onclick="document.getElementById('appUpdatePopup').style.display='none';" style="margin-top:15px; color:#6b7280; cursor:pointer; font-weight:600;">Later</div>
             </div>
@@ -436,6 +440,12 @@ router.get('/', checkActive, async (req, res) => {
                     if(isNewer){
                         document.getElementById('appNewVer').innerText='Latest: v'+d.latestVersion;
                         document.getElementById('appDownloadBtn').href=d.downloadUrl;
+                        if(d.changelog && d.changelog.trim()) {
+                            var lines = d.changelog.split('\\n').filter(function(l){return l.trim();});
+                            var html = lines.map(function(l){return '<div style="padding:3px 0;">• '+l.trim()+'</div>';}).join('');
+                            document.getElementById('appChangelogList').innerHTML = html;
+                            document.getElementById('appChangelog').style.display = 'block';
+                        }
                         document.getElementById('appUpdatePopup').style.display='flex';
                     }
                 }

@@ -831,8 +831,10 @@ router.get('/admin/settings', isAdmin, async (req, res) => {
         '    <input type="password" name="adminKey" placeholder="Current Admin Password (Required)" class="form-input" required>' +
         '    <label style="color:#4b5563; font-size:0.9rem;">Latest App Version</label>' +
         '    <input name="appVersion" value="'+(c.appLatestVersion || '1.0')+'" class="form-input" placeholder="e.g. 1.1">' +
-        '    <label style="color:#4b5563; font-size:0.9rem;">APK Download URL (Google Drive / GitHub link)</label>' +
-        '    <input name="appUrl" value="'+(c.appDownloadUrl || '')+'" class="form-input" placeholder="https://drive.google.com/...">' +
+        '    <label style="color:#4b5563; font-size:0.9rem;">APK Download URL</label>' +
+        '    <input name="appUrl" value="'+(c.appDownloadUrl || '')+'" class="form-input" placeholder="https://karni-cafe.onrender.com/KarniCafe.apk">' +
+        '    <label style="color:#4b5563; font-size:0.9rem;">What\'s New? (Changelog - har line ek point)</label>' +
+        '    <textarea name="appChangelog" class="form-input" rows="4" placeholder="e.g.\n🔔 Push Notifications fixed\n📍 Live Location added\n🐛 Bug fixes">'+(c.appChangelog || '')+'</textarea>' +
         '    <button class="btn" style="background:#8b5cf6; color:#fff;">Save App Version</button>' +
         '    </form>' +
         '  </div>' +
@@ -859,7 +861,8 @@ router.post('/admin/app-version', isAdmin, async (req, res) => {
     }
     await StoreSetting.findOneAndUpdate({appId:'karni_core'}, {
         appLatestVersion: req.body.appVersion || '1.0',
-        appDownloadUrl: req.body.appUrl || ''
+        appDownloadUrl: req.body.appUrl || '',
+        appChangelog: req.body.appChangelog || ''
     });
     res.send('<script>alert("✅ App Version Updated Successfully!"); window.location="/admin/settings";</script>');
 });
