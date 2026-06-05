@@ -693,10 +693,12 @@ router.get('/admin/settings', isAdmin, async (req, res) => {
                 <input type="number" name="fee" value="${c.deliveryCharge}" class="form-input">
 
                 <label style="color:#4b5563; font-size:0.9rem;">Cafe Latitude</label>
-                <input type="number" step="any" name="lat" value="${c.latitude || 29.1419}" class="form-input">
+                <input type="number" step="any" name="lat" id="cafeLat" value="${c.latitude || 29.1419}" class="form-input">
 
                 <label style="color:#4b5563; font-size:0.9rem;">Cafe Longitude</label>
-                <input type="number" step="any" name="lng" value="${c.longitude || 74.3218}" class="form-input">
+                <input type="number" step="any" name="lng" id="cafeLng" value="${c.longitude || 74.3218}" class="form-input">
+                
+                <button type="button" onclick="if(navigator.geolocation){navigator.geolocation.getCurrentPosition(p=>{document.getElementById('cafeLat').value=p.coords.latitude;document.getElementById('cafeLng').value=p.coords.longitude;alert('GPS Location Fetched!');}, e=>alert('GPS Error: '+e.message))}else{alert('GPS not supported');}" class="btn-green" style="margin-bottom:15px; width:100%;"><i class="fa-solid fa-location-crosshairs"></i> Fetch Location from GPS</button>
 
                 <label style="color:#4b5563; font-size:0.9rem;">Delivery Radius (Km)</label>
                 <input type="number" step="any" name="radius" value="${c.deliveryRadiusKm || 5}" class="form-input">
