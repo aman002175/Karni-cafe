@@ -665,7 +665,7 @@ router.get('/admin/settings', isAdmin, async (req, res) => {
         <div class="card" style="border-left:5px solid #3498db;">
             <h3>💳 Toggles & Setup</h3>
             <form action="/admin/toggles" method="POST">
-                <input type="hidden" name="_csrf" value="'+req.csrfToken()+'">
+                <input type="hidden" name="_csrf" value="${req.csrfToken()}">
                 <input type="password" name="adminKey" placeholder="Current Admin Password (Required)" class="form-input" required>
                 
                 <label style="color:#4b5563; font-size:0.9rem;">Site Status (Admin Toggle)</label>
