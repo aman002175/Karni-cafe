@@ -23,9 +23,25 @@ router.get('/chef/dash', async (req, res) => {
             actionBtn = '<form action="/chef/ready/'+x._id+'" method="POST" style="margin:0;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button style="background:#10b981; color:#fff; font-weight:bold; padding:15px; border:none; border-radius:8px; width:100%; font-size:1.1rem; cursor:pointer; margin-top:15px;">MARK READY ✅</button></form>';
         }
 
-        return '<div style="background:#fff; padding:20px; margin:15px; border-radius:12px; border:1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.05);"><div style="display:flex; justify-content:space-between; border-bottom:1px solid #e5e7eb; padding-bottom:10px; margin-bottom:10px;"><b style="color:#4f46e5; font-size:1.4rem;">#'+x.orderId+'</b><span style="background:#3b82f6; color:#fff; padding:5px 10px; border-radius:5px; font-size:0.8rem; font-weight:bold;">'+x.orderType+' ('+x.trackingStatus+')</span></div><div style="margin-bottom:15px;">'+itemList+'</div><p style="color:#4b5563; font-size:0.9rem; margin-bottom:0;">'+locUI+'</p>'+actionBtn+'</div>';
+        return '<div style="background:#fff; padding:20px; margin:15px; border-radius:12px; border:1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.05);"><div style="display:flex; justify-content:space-between; border-bottom:1px solid #e5e7eb; padding-bottom:10px; margin-bottom:10px;"><b style="color:#4f46e5; font-size:1.4rem;">#'+x.orderId+'</b><span style="background:'+(x.orderType==='Delivery'?'#8b5cf6':'#f59e0b')+'; color:#fff; padding:5px 10px; border-radius:5px; font-size:0.8rem; font-weight:bold;">'+(x.orderType==='Delivery'?'🛵 Delivery':'🍽️ Dine-In')+' ('+x.trackingStatus+')</span></div><div style="margin-bottom:15px;">'+itemList+'</div><p style="color:#4b5563; font-size:0.9rem; margin-bottom:0;">'+locUI+'</p>'+actionBtn+'</div>';
     }).join('');
-    res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="refresh" content="30"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"><style>body{background:#f9fafb; font-family:sans-serif; margin:0; color:#111827;}</style>' + osScript + '</head><body><div style="background:#fff; padding:15px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e5e7eb; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"><h2 style="color:#4f46e5; margin:0; font-weight:700;">Live Kitchen 👨‍🍳</h2><i class="fa-solid fa-bell" style="color:#1f2937; font-size:24px; cursor:pointer;" onclick="promptPush()"></i></div>' + (html||'<p style="color:#6b7280; text-align:center; margin-top:50px; font-weight:600;">No pending orders.</p>') + '</body></html>');
+    res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="refresh" content="5"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"><style>body{background:#f9fafb; font-family:sans-serif; margin:0; color:#111827;}</style>' + osScript + '</head><body><div style="background:#fff; padding:15px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e5e7eb; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"><h2 style="color:#4f46e5; margin:0; font-weight:700;">Live Kitchen 👨‍🍳</h2><div style="display:flex; gap:15px; align-items:center;"><a href="/chef/history" style="color:#6b7280; font-size:1.2rem;" title="History"><i class="fa-solid fa-clock-rotate-left"></i></a><i class="fa-solid fa-bell" style="color:#1f2937; font-size:24px; cursor:pointer;" onclick="promptPush()"></i></div></div>' + (html||'<p style="color:#6b7280; text-align:center; margin-top:50px; font-weight:600;">No pending orders.</p>') + '</body></html>');
+});
+
+router.get('/chef/history', async (req, res) => {
+    if(!req.session.c) return res.redirect('/kitchen');
+    const o = await Order.find({ workflow: { $in: ['Serving', 'Delivered', 'Resolved'] } }).sort({ date: -1 }).limit(50);
+    let html = o.map(x => {
+        let itemList = (x.items && x.items.length) ? x.items.map(i => `<div style="display:flex; justify-content:space-between; border-bottom:1px dashed #e5e7eb; padding:5px 0; color:#374151; font-size:0.95rem;"><span>${i.name}</span><b style="color:#6b7280;">x${i.qty}</b></div>`).join('') : '';
+        return `<div style="background:#fff; padding:15px; margin:15px; border-radius:12px; border:1px solid #e5e7eb;">
+            <div style="display:flex; justify-content:space-between; border-bottom:1px solid #e5e7eb; padding-bottom:5px; margin-bottom:5px;">
+                <b style="color:#374151;">#${x.orderId}</b>
+                <span style="background:${x.orderType==='Delivery'?'#8b5cf6':'#f59e0b'}; color:#fff; padding:3px 8px; border-radius:12px; font-size:0.7rem; font-weight:bold;">${x.orderType==='Delivery'?'🛵 Delivery':'🍽️ Dine-In'}</span>
+            </div>
+            ${itemList}
+        </div>`;
+    }).join('');
+    res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"><style>body{background:#f9fafb; font-family:sans-serif; margin:0; color:#111827;}</style></head><body><div style="background:#fff; padding:15px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e5e7eb; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"><h2 style="color:#4f46e5; margin:0; font-weight:700;">Kitchen History</h2><a href="/chef/dash" style="color:#4f46e5; text-decoration:none; font-weight:bold;">⬅ Back</a></div>' + (html||'<p style="color:#6b7280; text-align:center; margin-top:50px;">No history.</p>') + '</body></html>');
 });
 
 router.post('/chef/start/:id', async (req, res) => {
@@ -35,9 +51,16 @@ router.post('/chef/start/:id', async (req, res) => {
 });
 
 router.post('/chef/ready/:id', async (req, res) => {
-    const o = await Order.findByIdAndUpdate(req.params.id, { workflow: 'Serving', trackingStatus: 'Ready' });
-    sendPushNotification("🛵 Parcel Ready!", "Pick up order: " + o.orderId, "delivery");
-    sendPushNotification("🍕 Food is Ready!", "Your order is prepared.", "customer", o.phone);
+    const o = await Order.findById(req.params.id);
+    if(o) {
+        if (o.orderType === 'Delivery') {
+            await Order.findByIdAndUpdate(o._id, { workflow: 'Delivered', trackingStatus: 'Out for Delivery' });
+            sendPushNotification("🛵 Parcel Ready!", "Pick up order: " + o.orderId, "delivery");
+        } else {
+            await Order.findByIdAndUpdate(o._id, { workflow: 'Serving', trackingStatus: 'Ready to Serve' });
+        }
+        sendPushNotification("🍕 Food is Ready!", "Your order is prepared.", "customer", o.phone);
+    }
     res.redirect('/chef/dash');
 });
 

@@ -143,7 +143,8 @@ const MenuItem = mongoose.model('MenuItem', new mongoose.Schema({
     category: { type: String, required: true },
     img: String,
     ratingSum: { type: Number, default: 0 },
-    ratingCount: { type: Number, default: 0 }
+    ratingCount: { type: Number, default: 0 },
+    isPackaged: { type: Boolean, default: false }
 }));
 
 const Order = mongoose.model('Order', new mongoose.Schema({
@@ -153,7 +154,7 @@ const Order = mongoose.model('Order', new mongoose.Schema({
     tableNo: { type: String, maxlength: 500 },
     orderType: { type: String, enum: ['Cafe', 'Delivery'], default: 'Cafe' },
     paymentMethod: { type: String, enum: ['Cash', 'Online'], default: 'Cash' },
-    items: [{ name: String, qty: Number, price: Number }],
+    items: [{ name: String, qty: Number, price: Number, rating: { type: Number, default: 0 } }],
     totalPrice: { type: Number, required: true, min: 0 },
     workflow: { type: String, default: 'Admin', enum: ['Admin', 'Chef', 'Serving', 'Delivered', 'Resolved'] },
     trackingStatus: { type: String, default: 'In Queue' },

@@ -185,7 +185,7 @@ router.get('/del/dash', async (req, res) => {
         </div>`;
     }).join('');
     
-    res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"><style>body{background:#f9fafb; font-family:sans-serif; margin:0; color:#111827;}</style>' + osScript + '</head><body>' + navHtml + (html||'<p style="color:#6b7280; text-align:center; margin-top:50px; font-weight:600;">No active deliveries or pickups.</p>') + '</body></html>');
+    res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="refresh" content="5"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"><style>body{background:#f9fafb; font-family:sans-serif; margin:0; color:#111827;}</style>' + osScript + '</head><body>' + navHtml + (html||'<p style="color:#6b7280; text-align:center; margin-top:50px; font-weight:600;">No active deliveries or pickups.</p>') + '</body></html>');
 });
 
 router.post('/del/accept/:id', async (req, res) => {
@@ -267,11 +267,17 @@ router.get('/del/history', async (req, res) => {
 
     let hHtml = delivered.map(x => `
         <div style="background:#fff; padding:15px; margin-bottom:12px; border-radius:10px; border:1px solid #e5e7eb; display:flex; justify-content:space-between; align-items:center;">
-            <div>
-                <b style="color:#374151;">#${x.orderId}</b><br>
+            <div style="flex:1;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <b style="color:#374151;">#${x.orderId}</b>
+                    <span style="background:${x.orderType==='Delivery'?'#8b5cf6':'#f59e0b'}; color:#fff; padding:3px 8px; border-radius:12px; font-size:0.7rem; font-weight:bold;">${x.orderType==='Delivery'?'🛵 Delivery':'🍽️ Dine-In'}</span>
+                </div>
                 <small style="color:#6b7280;">${new Date(x.date).toLocaleDateString()} - ${x.customerName}</small>
+                <div style="background:#f9fafb; padding:8px; margin-top:8px; border-radius:5px; font-size:0.85rem; color:#4b5563;">
+                    ${x.items.map(i => i.name + ' x' + i.qty).join('<br>')}
+                </div>
             </div>
-            <b style="color:#10b981;">₹${x.totalPrice}</b>
+            <b style="color:#10b981; margin-left:15px;">₹${x.totalPrice}</b>
         </div>
     `).join('');
 

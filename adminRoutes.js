@@ -56,9 +56,39 @@ router.get('/admin/orders', isAdmin, async (req, res) => {
     const cafeHtml = renderOrders(orders.filter(o => o.orderType !== 'Delivery'));
     const delHtml = renderOrders(orders.filter(o => o.orderType === 'Delivery'));
 
-    res.send(head + nav + '<h2 style="padding:0 20px; color:#4f46e5;"><i class="fa-solid fa-utensils"></i> Live Inquiries - Dine-In</h2>' + (cafeHtml || '<p style="padding:0 20px; color:#666;">No dine-in orders.</p>') + '<h2 style="padding:0 20px; color:#10b981; margin-top:30px;"><i class="fa-solid fa-motorcycle"></i> Live Inquiries - Delivery</h2>' + (delHtml || '<p style="padding:0 20px; color:#666;">No delivery orders.</p>') + '<br><br></body></html>');
+    res.send(head.replace('</head>', '<meta http-equiv="refresh" content="5"></head>') + nav + '<h2 style="padding:0 20px; color:#4f46e5;"><i class="fa-solid fa-utensils"></i> Live Inquiries - Dine-In</h2>' + (cafeHtml || '<p style="padding:0 20px; color:#666;">No dine-in orders.</p>') + '<h2 style="padding:0 20px; color:#10b981; margin-top:30px;"><i class="fa-solid fa-motorcycle"></i> Live Inquiries - Delivery</h2>' + (delHtml || '<p style="padding:0 20px; color:#666;">No delivery orders.</p>') + '<br><br></body></html>');
 });
-router.post('/admin/push/:id', isAdmin, async (req, res) => { const o = await Order.findByIdAndUpdate(req.params.id, {workflow:'Chef', trackingStatus:'Confirmed'}); sendPushNotification("👨‍🍳 Start Cooking!", "Order ID: " + o.orderId, "chef"); res.redirect('/admin/orders'); });
+router.post('/admin/push/:id', isAdmin, async (req, res) => { 
+    const o = await Order.findById(req.params.id);
+    if (!o) return res.redirect('/admin/orders');
+    
+    // Check if all items are packaged
+    let allPackaged = true;
+    for (const item of o.items) {
+        const menuItem = await MenuItem.findOne({ name: item.name });
+        if (!menuItem || !menuItem.isPackaged) {
+            allPackaged = false;
+            break;
+        }
+    }
+
+    if (allPackaged) {
+        // Skip Chef -> Go to Serving / Delivered
+        if (o.orderType === 'Delivery') {
+            await Order.findByIdAndUpdate(o._id, { workflow: 'Delivered', trackingStatus: 'Out for Delivery' });
+            sendPushNotification("🛵 New Delivery (Packaged Only)", "Order ID: " + o.orderId, "delivery");
+        } else {
+            await Order.findByIdAndUpdate(o._id, { workflow: 'Serving', trackingStatus: 'Ready to Serve' });
+        }
+        sendPushNotification("✅ Order Confirmed", "Your order will be ready shortly!", "customer", o.phone);
+    } else {
+        // Normal workflow
+        await Order.findByIdAndUpdate(o._id, { workflow: 'Chef', trackingStatus: 'Confirmed' }); 
+        sendPushNotification("👨‍🍳 Start Cooking!", "Order ID: " + o.orderId, "chef"); 
+    }
+    
+    res.redirect('/admin/orders'); 
+});
 router.post('/admin/cancel/:id', isAdmin, async (req, res) => { const o = await Order.findByIdAndUpdate(req.params.id, {isCancelled:true, workflow:'Cancelled', trackingStatus:'Cancelled', cancelReason:'Admin: '+req.body.reason}); sendPushNotification("❌ Order Cancelled", "Reason: " + req.body.reason, "customer", o.phone); sendPushNotification("🚨 STOP COOKING", "Order " + o.orderId + " Cancelled!", "chef"); res.redirect('/admin/orders'); });
 
 router.get('/admin/confirm', isAdmin, async (req, res) => {
@@ -131,7 +161,10 @@ router.get('/admin/history', isAdmin, async (req, res) => {
                         <span style="color:#6b7280; font-size:0.85rem;">ID: ${o.orderId}</span>
                         <h3 style="margin:5px 0; color:#111827;">${o.customerName} (${o.phone})</h3>
                     </div>
-                    <span style="background:${statusColor}; color:#ffffff; padding:4px 10px; border-radius:20px; font-size:0.75rem; font-weight:bold;">${statusText}</span>
+                    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px;">
+                        <span style="background:${statusColor}; color:#ffffff; padding:4px 10px; border-radius:20px; font-size:0.75rem; font-weight:bold;">${statusText}</span>
+                        <span style="background:${o.orderType === 'Delivery' ? '#8b5cf6' : '#f59e0b'}; color:#fff; padding:3px 8px; border-radius:12px; font-size:0.7rem; font-weight:bold;">${o.orderType === 'Delivery' ? '🛵 Delivery' : '🍽️ Dine-In'}</span>
+                    </div>
                 </div>
                 <div style="background:#f3f4f6; padding:12px; border-radius:8px; margin:10px 0; color:#374151; font-size:0.95rem;">
                     <b>Items:</b><br>${itemsList}
@@ -205,6 +238,10 @@ router.get('/admin/inventory', isAdmin, async (req, res) => {
                 '<input type="number" name="pM" placeholder="Med ₹" class="form-input">' +
                 '<input type="number" name="pL" placeholder="Large ₹" class="form-input">' +
             '</div>' +
+            '<div style="margin-bottom:15px; display:flex; align-items:center; gap:10px;">' +
+                '<input type="checkbox" name="isPackaged" id="pkgCheck" style="width:20px; height:20px;">' +
+                '<label for="pkgCheck" style="color:#4b5563; font-size:0.9rem; font-weight:bold;">Is Packaged Item? (Skips Chef)</label>' +
+            '</div>' +
             '<label style="font-size:0.8rem; color:#4b5563;">Upload Image (AI will remove background)</label>' +
             '<input type="file" id="rawImage" class="form-input" style="background:none; padding:0;" accept="image/*">' +
             '<p id="aiStatus" style="font-size:0.8rem; color:#f59e0b; font-weight:bold;"></p>' +
@@ -215,7 +252,7 @@ router.get('/admin/inventory', isAdmin, async (req, res) => {
         '<script>async function processAndSubmit() { const fileInput=document.getElementById("rawImage"); const form=document.getElementById("addForm"); const btn=document.getElementById("subBtn"); const status=document.getElementById("aiStatus"); if(!form.checkValidity()){ form.reportValidity(); return; } const formData=new FormData(form); if(fileInput.files && fileInput.files[0]) { btn.disabled=true; status.innerText="⏳ AI Background Removal in progress (might take a moment on first run)..."; try { const file=fileInput.files[0]; const imageBlob=await imglyRemoveBackground(file); formData.append("image", imageBlob, file.name.replace(/\\.[^/.]+$/, "")+".png"); status.innerText="✅ Background removed!"; } catch(e) { console.error(e); status.innerText="❌ Background removal failed, uploading original..."; formData.append("image", fileInput.files[0]); } } status.innerText="🚀 Uploading to server..."; fetch("/admin/add-item", { method:"POST", body:formData }).then(res=>{ if(res.redirected) window.location.href=res.url; else window.location.reload(); }).catch(e=>{ status.innerText="❌ Upload failed!"; btn.disabled=false; }); }</script>' +
         '</body></html>');
 });
-router.post('/admin/add-item', isAdmin, upload.single('image'), async (req, res) => { let img = req.file ? req.file.path : ''; await new MenuItem({ name:req.body.name, desc:req.body.desc, price:req.body.price, priceS:req.body.pS||0, priceM:req.body.pM||0, priceL:req.body.pL||0, category:req.body.category, img }).save(); res.redirect('/admin/inventory'); });
+router.post('/admin/add-item', isAdmin, upload.single('image'), async (req, res) => { let img = req.file ? req.file.path : ''; await new MenuItem({ name:req.body.name, desc:req.body.desc, price:req.body.price, priceS:req.body.pS||0, priceM:req.body.pM||0, priceL:req.body.pL||0, category:req.body.category, isPackaged: req.body.isPackaged === 'on', img }).save(); res.redirect('/admin/inventory'); });
 router.post('/admin/del-item/:id', isAdmin, async (req, res) => { await MenuItem.findByIdAndDelete(req.params.id); res.redirect('/admin/inventory'); });
 
 router.get('/admin/marketing', isAdmin, async (req, res) => {
