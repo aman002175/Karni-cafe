@@ -4,6 +4,7 @@ const multer = require('multer');
 const cloudinary = require('cloudinary').v2;
 const { CloudinaryStorage } = require('multer-storage-cloudinary');
 const PDFDocument = require('pdfkit'); 
+const { GoogleGenAI } = require('@google/genai');
 const { StoreSetting, Category, Banner, MenuCard, MenuItem, Order, HallBooking, Customer, Admin, DeliveryBoy, sendPushNotification, verifyPassword, hashPassword, escapeHtml } = require('./database');
 
 cloudinary.config({ cloud_name: process.env.CLOUD_NAME, api_key: process.env.CLOUD_API_KEY, api_secret: process.env.CLOUD_API_SECRET });
@@ -580,48 +581,99 @@ router.get('/admin/analytics', isAdmin, async (req, res) => {
     let cancellationPercent = o.length > 0 ? (cancelledCount / o.length) * 100 : 0;
     let avgOrderValue = resolvedCount > 0 ? (rev / resolvedCount) : 0;
 
-    if (cancellationPercent > 10) {
-        strategyTitle = "🚨 Operations & Fulfillment Alert";
-        strategyText = "Aapka cancellation rate " + Math.round(cancellationPercent) + "% hai jo ki industry standard (2-3%) se kaafi high hai. Customers items add kar rahe hain par orders reject ya cancel ho rahe hain.";
-        strategyPromoCode = "NO PROMO - FOCUS ON OPERATIONS";
-        recoveryPlan = `**Action Required:** Kitchen aur delivery staff ki efficiency check karein. Agar koi item frequently cancel ho raha hai (out of stock ki wajah se), toh usko menu management se temporarily disable karein. Customer trust tootne se long-term revenue loss hota hai.`;
-    } else if (repeatCustomers < 20 && uniqueCustomers > 5) {
-        strategyTitle = "❤️ Customer Loyalty & Retention Strategy";
-        strategyText = "Aapke paas nayi footfall toh aa rahi hai par Repeat Order Rate sirf " + repeatCustomers + "% hai. Puraane customers ko wapas laana naye laane se sasta hota hai.";
-        strategyPromoCode = "COMEBACK20 (Flat 20% off for returning users)";
-        recommendedMinOrder = 200;
-        recommendedDiscount = 20; // 20%
-        recoveryPlan = `Aapne loyalty coins distribute kiye hain. Push Notification dashboard se pichle 15 din se inactive customers ko notify karein ki unke coins expire hone wale hain. Ek flat discount code (jaise COMEBACK20) broadcast karein jisse customer ko wapas aane ka reason mile.`;
-    } else if (avgOrderValue < 250 && resolvedCount > 5) {
-        strategyTitle = "🍟 Average Ticket Size Upsell Strategy";
-        strategyText = "Customer orders place kar rahe hain, par Average Order Value (AOV) sirf ₹" + Math.round(avgOrderValue) + " hai. Iska matlab customer sirf 1 ya 2 items (like tea/snacks) le raha hai.";
-        recommendedMinOrder = Math.round(minOrderSizeToRecover * 1.8);
-        recommendedFreeItem = sampleFreebieName;
-        strategyPromoCode = "COMBOVIP (Get free " + sampleFreebieName + " on ₹" + recommendedMinOrder + "+ spend)";
-        recoveryPlan = `Net profit margin (approx 60%) maximize karne ke liye AOV badhana zaruri hai. Agar aap "Min Order Value" par freebie (cost ₹${freebieCost}) dete hain, toh customer cart value increase karega. Minimum target threshold ₹${recommendedMinOrder} rakhiye taaki margin effectively cost absorb kar le.`;
-    } else {
-        // Fallback to Peak Hour Growth Strategy
-        if (peakHour >= 12 && peakHour < 16) {
-            strategyTitle = "🌞 Lunch Hour combo target Strategy";
-            strategyText = "Aapke cafe mein orders ka flow **Lunch Time** mein acha hai. Ise aur scale karne ka waqt hai.";
-            recommendedMinOrder = Math.round(minOrderSizeToRecover * 1.5);
+    let aiSuccess = false;
+    const apiKey = process.env.GEMINI_API_KEY || (c && c.geminiApiKey);
+    if (apiKey) {
+        try {
+            const ai = new GoogleGenAI({ apiKey: apiKey });
+            let prompt = `You are a strategic cafe business consultant for Karni Cafe. 
+Analyze the following live data:
+- Orders: ${resolvedCount}
+- Average Order Value: ₹${Math.round(avgOrderValue)}
+- Cancellation Rate: ${Math.round(cancellationPercent)}%
+- Repeat Customers: ${repeatCustomers}%
+- Peak Hour: ${peakHour}:00
+- Top Item: ${sortedItems.length > 0 ? sortedItems[0].name : 'N/A'}
+
+Provide a highly actionable strategy in Hinglish (Hindi + English).
+You MUST return a PURE JSON object with NO markdown wrappers (\`\`\`) and exactly these keys:
+{
+  "strategyTitle": "e.g. 🌙 Dinner Feast Upsell Strategy",
+  "strategyText": "Aapke orders ka peak...",
+  "recoveryPlan": "...",
+  "strategyPromoCode": "e.g. DINNERVIP",
+  "recommendedMinOrder": integer value,
+  "recommendedDiscount": integer value,
+  "recommendedFreeItem": "name of free item or empty string"
+}
+Ensure strategyPromoCode is a single uppercase word with no spaces (e.g. SUMMER20).`;
+
+            const response = await ai.models.generateContent({
+                model: 'gemini-2.5-flash',
+                contents: prompt,
+            });
+            
+            let jsonText = response.text.replace(/```json/gi, '').replace(/```/g, '').trim();
+            let aiData = JSON.parse(jsonText);
+            
+            strategyTitle = "🤖 [AI Generated] " + aiData.strategyTitle;
+            strategyText = aiData.strategyText;
+            recoveryPlan = aiData.recoveryPlan;
+            strategyPromoCode = aiData.strategyPromoCode;
+            recommendedMinOrder = parseInt(aiData.recommendedMinOrder) || 0;
+            recommendedDiscount = parseInt(aiData.recommendedDiscount) || 0;
+            recommendedFreeItem = aiData.recommendedFreeItem || "";
+            
+            aiSuccess = true;
+        } catch (e) {
+            console.error("Analytics AI Strategy Error:", e);
+        }
+    }
+
+    if (!aiSuccess) {
+        if (cancellationPercent > 10) {
+            strategyTitle = "🚨 Operations & Fulfillment Alert";
+            strategyText = "Aapka cancellation rate " + Math.round(cancellationPercent) + "% hai jo ki industry standard (2-3%) se kaafi high hai. Customers items add kar rahe hain par orders reject ya cancel ho rahe hain.";
+            strategyPromoCode = "NO PROMO - FOCUS ON OPERATIONS";
+            recoveryPlan = `**Action Required:** Kitchen aur delivery staff ki efficiency check karein. Agar koi item frequently cancel ho raha hai (out of stock ki wajah se), toh usko menu management se temporarily disable karein. Customer trust tootne se long-term revenue loss hota hai.`;
+        } else if (repeatCustomers < 20 && uniqueCustomers > 5) {
+            strategyTitle = "❤️ Customer Loyalty & Retention Strategy";
+            strategyText = "Aapke paas nayi footfall toh aa rahi hai par Repeat Order Rate sirf " + repeatCustomers + "% hai. Puraane customers ko wapas laana naye laane se sasta hota hai.";
+            strategyPromoCode = "COMEBACK20 (Flat 20% off for returning users)";
+            recommendedMinOrder = 200;
             recommendedDiscount = 20; // 20%
-            strategyPromoCode = "LUNCH20 (20% Off on orders above ₹" + recommendedMinOrder + ")";
-            recoveryPlan = `Lunch combo offers create karein. Free offer cost ₹${freebieCost} hai. Profit margins offset this cost completely if the customer spends a minimum of **₹${recommendedMinOrder}**. We enforce this dynamically on checkout.`;
-        } else if (peakHour >= 16 && peakHour < 19) {
-            strategyTitle = "☕ Evening Snacking Boost Strategy";
-            strategyText = "Aapka traffic **Evening Tea-Time** par peak karta hai. Snacking time par fast moving items ko bundle karein.";
+            recoveryPlan = `Aapne loyalty coins distribute kiye hain. Push Notification dashboard se pichle 15 din se inactive customers ko notify karein ki unke coins expire hone wale hain. Ek flat discount code (jaise COMEBACK20) broadcast karein jisse customer ko wapas aane ka reason mile.`;
+        } else if (avgOrderValue < 250 && resolvedCount > 5) {
+            strategyTitle = "🍟 Average Ticket Size Upsell Strategy";
+            strategyText = "Customer orders place kar rahe hain, par Average Order Value (AOV) sirf ₹" + Math.round(avgOrderValue) + " hai. Iska matlab customer sirf 1 ya 2 items (like tea/snacks) le raha hai.";
             recommendedMinOrder = Math.round(minOrderSizeToRecover * 1.8);
-            recommendedDiscount = 50; // Flat ₹50
-            strategyPromoCode = "EVENING50 (Get ₹50 discount on minimum spent of ₹" + recommendedMinOrder + ")";
-            recoveryPlan = `₹${freebieCost} cost discount ko recover karne ke liye hum customer ko combos sell karenge. **Minimum cart limit ₹${recommendedMinOrder}** rakhne par net profit margins safely cost absorb kar lenge.`;
-        } else {
-            strategyTitle = "🌙 Dinner Feast Upsell Strategy";
-            strategyText = "Aapke orders ka peak **Dinner / Late Night** timings par hai. Dinner orders bade ticket sizes ke hote hain.";
-            recommendedMinOrder = Math.round(minOrderSizeToRecover * 2);
             recommendedFreeItem = sampleFreebieName;
-            strategyPromoCode = "DINNERVIP (Get free " + sampleFreebieName + " on orders above ₹" + recommendedMinOrder + ")";
-            recoveryPlan = `Dinner orders easily high value touch karte hain. Free item cost (₹${freebieCost}) easily recover ho jayegi jab customer **₹${recommendedMinOrder}** minimum spending bar touch karega.`;
+            strategyPromoCode = "COMBOVIP (Get free " + sampleFreebieName + " on ₹" + recommendedMinOrder + "+ spend)";
+            recoveryPlan = `Net profit margin (approx 60%) maximize karne ke liye AOV badhana zaruri hai. Agar aap "Min Order Value" par freebie (cost ₹${freebieCost}) dete hain, toh customer cart value increase karega. Minimum target threshold ₹${recommendedMinOrder} rakhiye taaki margin effectively cost absorb kar le.`;
+        } else {
+            // Fallback to Peak Hour Growth Strategy
+            if (peakHour >= 12 && peakHour < 16) {
+                strategyTitle = "🌞 Lunch Hour combo target Strategy";
+                strategyText = "Aapke cafe mein orders ka flow **Lunch Time** mein acha hai. Ise aur scale karne ka waqt hai.";
+                recommendedMinOrder = Math.round(minOrderSizeToRecover * 1.5);
+                recommendedDiscount = 20; // 20%
+                strategyPromoCode = "LUNCH20 (20% Off on orders above ₹" + recommendedMinOrder + ")";
+                recoveryPlan = `Lunch combo offers create karein. Free offer cost ₹${freebieCost} hai. Profit margins offset this cost completely if the customer spends a minimum of **₹${recommendedMinOrder}**. We enforce this dynamically on checkout.`;
+            } else if (peakHour >= 16 && peakHour < 19) {
+                strategyTitle = "☕ Evening Snacking Boost Strategy";
+                strategyText = "Aapka traffic **Evening Tea-Time** par peak karta hai. Snacking time par fast moving items ko bundle karein.";
+                recommendedMinOrder = Math.round(minOrderSizeToRecover * 1.8);
+                recommendedDiscount = 50; // Flat ₹50
+                strategyPromoCode = "EVENING50 (Get ₹50 discount on minimum spent of ₹" + recommendedMinOrder + ")";
+                recoveryPlan = `₹${freebieCost} cost discount ko recover karne ke liye hum customer ko combos sell karenge. **Minimum cart limit ₹${recommendedMinOrder}** rakhne par net profit margins safely cost absorb kar lenge.`;
+            } else {
+                strategyTitle = "🌙 Dinner Feast Upsell Strategy";
+                strategyText = "Aapke orders ka peak **Dinner / Late Night** timings par hai. Dinner orders bade ticket sizes ke hote hain.";
+                recommendedMinOrder = Math.round(minOrderSizeToRecover * 2);
+                recommendedFreeItem = sampleFreebieName;
+                strategyPromoCode = "DINNERVIP (Get free " + sampleFreebieName + " on orders above ₹" + recommendedMinOrder + ")";
+                recoveryPlan = `Dinner orders easily high value touch karte hain. Free item cost (₹${freebieCost}) easily recover ho jayegi jab customer **₹${recommendedMinOrder}** minimum spending bar touch karega.`;
+            }
         }
     }
 
