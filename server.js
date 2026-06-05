@@ -16,10 +16,18 @@ app.use(helmet({
     crossOriginEmbedderPolicy: false,       // Required for OneSignal SDK to load
 }));
 
-// 🛡️ SECURITY SHIELD 2: Anti-DDoS Rate Limiter (15 mins window, max 2000 requests)
-const limiter = rateLimit({
+// 🛡️ SECURITY SHIELD 2: Anti-DDoS Rate Limiters
+const customerLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 2000,
+    max: 200, // Strict limit for public routes
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: '<html><body style="background:#0a0b10; color:#e74c3c; display:flex; justify-content:center; align-items:center; height:100vh; text-align:center;"><h2>🚨 TOO MANY REQUESTS<br><span style="color:#aaa; font-size:1rem;">IP Blocked for 15 mins (Anti-DDoS).</span></h2></body></html>'
+});
+
+const staffLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 2000, // Relaxed limit for dashboards
     standardHeaders: true,
     legacyHeaders: false,
     message: '<html><body style="background:#0a0b10; color:#e74c3c; display:flex; justify-content:center; align-items:center; height:100vh; text-align:center;"><h2>🚨 TOO MANY REQUESTS<br><span style="color:#aaa; font-size:1rem;">IP Blocked for 15 mins (Anti-DDoS).</span></h2></body></html>'
@@ -34,7 +42,12 @@ const authLimiter = rateLimit({
     message: '<html><body style="background:#0a0b10; color:#e74c3c; display:flex; justify-content:center; align-items:center; height:100vh; text-align:center;"><h2>🔐 Too many login attempts. Please wait 15 minutes.</h2></body></html>'
 });
 
-app.use('/', limiter);
+app.use((req, res, next) => {
+    if (req.path.startsWith('/admin') || req.path.startsWith('/chef') || req.path.startsWith('/del')) {
+        return staffLimiter(req, res, next);
+    }
+    return customerLimiter(req, res, next);
+});
 app.use('/admin/login', authLimiter);
 app.use('/chef/auth', authLimiter);
 app.use('/del/auth', authLimiter);
