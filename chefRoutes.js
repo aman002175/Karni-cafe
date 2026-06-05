@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { StoreSetting, Order, sendPushNotification } = require('./database');
+const { StoreSetting, Order, MenuItem, sendPushNotification } = require('./database');
 
 const osScript = "<script src='https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js' defer></script><script>window.OneSignalDeferred = window.OneSignalDeferred || []; window.OneSignalDeferred.push(async function(OneSignal) { await OneSignal.init({ appId: 'e712d8a9-2801-4d45-807e-02f9d613661f', safari_web_id: 'web.onesignal.auto.504512c8-952a-4d80-9d02-48e16e3cc659', notifyButton: { enable: true } }); OneSignal.User.addTag('role', 'chef'); }); function promptPush() { window.OneSignalDeferred.push(function(OneSignal) { OneSignal.Notifications.requestPermission(); alert('Chef Notifications ON!'); }); }</script>";
 
@@ -9,11 +9,31 @@ router.post('/chef/auth', async (req, res) => { const c = await StoreSetting.fin
 
 router.get('/chef/dash', async (req, res) => {
     if(!req.session.c) return res.redirect('/kitchen');
-    const o = await Order.find({workflow:'Chef'}).sort({ date: 1 });
+    
+    // Get list of packaged item names
+    const packagedItemsDb = await MenuItem.find({ isPackaged: true }).select('name');
+    const packagedNames = packagedItemsDb.map(i => i.name);
+    
+    const allOrders = await Order.find({workflow:'Chef'}).sort({ date: 1 });
+    
+    // Filter: only show orders that have at least one NON-packaged item
+    const o = allOrders.filter(x => {
+        if (!x.items || x.items.length === 0) return true;
+        return x.items.some(item => !packagedNames.includes(item.name));
+    });
+    
     let html = o.map(x => {
         if(x.isCancelled) return '<div style="background:rgba(239,68,68,0.05); border:1px solid #ef4444; padding:20px; margin:15px; border-radius:12px;"><h2 style="color:#ef4444; margin-top:0; font-size:1.2rem; font-weight:700;">🚨 CANCELLED - STOP COOKING!</h2><b style="font-size:1.2rem; color:#111827;">#'+x.orderId+'</b><p style="color:#4f46e5; margin:5px 0;">Reason: '+x.cancelReason+'</p><form action="/chef/clear/'+x._id+'" method="POST" style="margin-top:15px;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button style="background:#ef4444; color:#fff; font-weight:bold; padding:12px; border:none; border-radius:8px; width:100%; cursor:pointer;">CLEAR FROM SCREEN</button></form></div>';
         
-        let itemList = (x.items && x.items.length) ? x.items.map(i => '<div style="display:flex; justify-content:space-between; border-bottom:1px dashed #e5e7eb; padding:10px 0; color:#374151; font-size:1.1rem;"><span>'+i.name+'</span><b style="color:#4f46e5;">x'+i.qty+'</b></div>').join('') : '<p>No items found.</p>';
+        // Only show non-packaged items to chef, mark packaged ones as auto-ready
+        let itemList = (x.items && x.items.length) ? x.items.map(i => {
+            let isPackaged = packagedNames.includes(i.name);
+            if (isPackaged) {
+                return '<div style="display:flex; justify-content:space-between; border-bottom:1px dashed #e5e7eb; padding:10px 0; color:#9ca3af; font-size:1rem;"><span>'+i.name+' <span style="font-size:0.7rem; background:#d1fae5; color:#065f46; padding:2px 6px; border-radius:10px;">📦 Packed</span></span><b style="color:#9ca3af;">x'+i.qty+'</b></div>';
+            }
+            return '<div style="display:flex; justify-content:space-between; border-bottom:1px dashed #e5e7eb; padding:10px 0; color:#374151; font-size:1.1rem;"><span>'+i.name+'</span><b style="color:#4f46e5;">x'+i.qty+'</b></div>';
+        }).join('') : '<p>No items found.</p>';
+        
         let locUI = x.tableNo.startsWith('http') ? '<a href="'+x.tableNo+'" target="_blank" style="color:#3b82f6; text-decoration:underline; font-weight:bold;"><i class="fa-solid fa-map-location-dot"></i> Open Map</a>' : 'Loc: ' + x.tableNo;
         
         let actionBtn = '';
