@@ -583,10 +583,25 @@ router.get('/admin/analytics', isAdmin, async (req, res) => {
 
     let aiSuccess = false;
     const apiKey = process.env.GEMINI_API_KEY || (c && c.geminiApiKey);
+    
+    // Cache logic: 30 minutes (1800000 ms)
     if (apiKey) {
         try {
-            const ai = new GoogleGenAI({ apiKey: apiKey });
-            let prompt = `You are a strategic cafe business consultant for Karni Cafe. 
+            if (global.cachedAiStrategy && (Date.now() - global.lastAiStrategyTime < 1800000)) {
+                // Use cached data
+                let aiData = global.cachedAiStrategy;
+                strategyTitle = "🤖 [AI Cached] " + aiData.strategyTitle;
+                strategyText = aiData.strategyText;
+                recoveryPlan = aiData.recoveryPlan;
+                strategyPromoCode = aiData.strategyPromoCode;
+                recommendedMinOrder = parseInt(aiData.recommendedMinOrder) || 0;
+                recommendedDiscount = parseInt(aiData.recommendedDiscount) || 0;
+                recommendedFreeItem = aiData.recommendedFreeItem || "";
+                aiSuccess = true;
+            } else {
+                // Fetch fresh data
+                const ai = new GoogleGenAI({ apiKey: apiKey });
+                let prompt = `You are a strategic cafe business consultant for Karni Cafe. 
 Analyze the following live data:
 - Orders: ${resolvedCount}
 - Average Order Value: ₹${Math.round(avgOrderValue)}
@@ -608,23 +623,28 @@ You MUST return a PURE JSON object with NO markdown wrappers (\`\`\`) and exactl
 }
 Ensure strategyPromoCode is a single uppercase word with no spaces (e.g. SUMMER20).`;
 
-            const response = await ai.models.generateContent({
-                model: 'gemini-2.5-flash',
-                contents: prompt,
-            });
-            
-            let jsonText = response.text.replace(/```json/gi, '').replace(/```/g, '').trim();
-            let aiData = JSON.parse(jsonText);
-            
-            strategyTitle = "🤖 [AI Generated] " + aiData.strategyTitle;
-            strategyText = aiData.strategyText;
-            recoveryPlan = aiData.recoveryPlan;
-            strategyPromoCode = aiData.strategyPromoCode;
-            recommendedMinOrder = parseInt(aiData.recommendedMinOrder) || 0;
-            recommendedDiscount = parseInt(aiData.recommendedDiscount) || 0;
-            recommendedFreeItem = aiData.recommendedFreeItem || "";
-            
-            aiSuccess = true;
+                const response = await ai.models.generateContent({
+                    model: 'gemini-2.5-flash',
+                    contents: prompt,
+                });
+                
+                let jsonText = response.text.replace(/```json/gi, '').replace(/```/g, '').trim();
+                let aiData = JSON.parse(jsonText);
+                
+                // Save to cache
+                global.cachedAiStrategy = aiData;
+                global.lastAiStrategyTime = Date.now();
+
+                strategyTitle = "🤖 [AI Generated] " + aiData.strategyTitle;
+                strategyText = aiData.strategyText;
+                recoveryPlan = aiData.recoveryPlan;
+                strategyPromoCode = aiData.strategyPromoCode;
+                recommendedMinOrder = parseInt(aiData.recommendedMinOrder) || 0;
+                recommendedDiscount = parseInt(aiData.recommendedDiscount) || 0;
+                recommendedFreeItem = aiData.recommendedFreeItem || "";
+                
+                aiSuccess = true;
+            }
         } catch (e) {
             console.error("Analytics AI Strategy Error:", e);
         }
