@@ -1241,8 +1241,9 @@ router.post('/api/rate-order', async (req, res) => {
             item.rating = itemRatings[item.name];
             totalRating += item.rating;
             numItems++;
+            const baseName = (item.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
             await MenuItem.updateOne(
-                { name: item.name },
+                { name: { $regex: new RegExp("^" + baseName + "$", "i") } },
                 { $inc: { ratingSum: item.rating, ratingCount: 1 } }
             );
         }
@@ -1483,6 +1484,29 @@ router.post('/book-hall', async (req, res) => {
     sendPushNotification("🎪 New Hall Request!", "Review Booking ID: " + bId, "admin");
     
     res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"); body{background:#f9fafb; color:#111827; font-family:"Poppins", sans-serif; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; padding:20px; box-sizing:border-box;} .card{background:#ffffff; padding:40px; border-radius:12px; border:1px solid #e5e7eb; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05); text-align:center; max-width:450px; width:100%;} h2{margin-top:0; color:#10b981;} p{color:#4b5563; line-height:1.5; margin-bottom:20px;} .btn{background:#4f46e5; color:#fff; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:600; display:inline-block; transition:0.2s;} .btn:hover{background:#3730a3;}</style></head><body><div class="card"><h2>Request Sent! 🎉</h2><p>Your Booking ID is</p><h1 style="color:#111827; margin:10px 0; font-family:\'Bebas Neue\', sans-serif; font-size:3rem; letter-spacing:1px;">' + bId + '</h1><p>Track status from the sidebar menu.</p><a href="/" class="btn">⬅ Back to Home</a></div></body></html>');
+});
+
+router.get('/api/repair-ratings', async (req, res) => {
+    // Reset all menu items
+    await MenuItem.updateMany({}, { $set: { ratingSum: 0, ratingCount: 0 } });
+    
+    const ratedOrders = await Order.find({ rating: { $gt: 0 } });
+    let fixed = 0;
+    
+    for (const order of ratedOrders) {
+        if (!order.items) continue;
+        for (const item of order.items) {
+            if (item.rating && item.rating > 0) {
+                const baseName = (item.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+                await MenuItem.updateOne(
+                    { name: { $regex: new RegExp("^" + baseName + "$", "i") } },
+                    { $inc: { ratingSum: item.rating, ratingCount: 1 } }
+                );
+                fixed++;
+            }
+        }
+    }
+    res.send(`Repaired ratings! ${fixed} individual item ratings restored.`);
 });
 
 module.exports = router;
