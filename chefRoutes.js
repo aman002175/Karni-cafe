@@ -25,7 +25,27 @@ router.get('/chef/dash', async (req, res) => {
 
         return '<div style="background:#fff; padding:20px; margin:15px; border-radius:12px; border:1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.05);"><div style="display:flex; justify-content:space-between; border-bottom:1px solid #e5e7eb; padding-bottom:10px; margin-bottom:10px;"><b style="color:#4f46e5; font-size:1.4rem;">#'+x.orderId+'</b><span style="background:'+(x.orderType==='Delivery'?'#8b5cf6':'#f59e0b')+'; color:#fff; padding:5px 10px; border-radius:5px; font-size:0.8rem; font-weight:bold;">'+(x.orderType==='Delivery'?'🛵 Delivery':'🍽️ Dine-In')+' ('+x.trackingStatus+')</span></div><div style="margin-bottom:15px;">'+itemList+'</div><p style="color:#4b5563; font-size:0.9rem; margin-bottom:0;">'+locUI+'</p>'+actionBtn+'</div>';
     }).join('');
-    res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="refresh" content="15"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"><style>body{background:#f9fafb; font-family:sans-serif; margin:0; color:#111827;}</style>' + osScript + '</head><body><div style="background:#fff; padding:15px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e5e7eb; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"><h2 style="color:#4f46e5; margin:0; font-weight:700;">Live Kitchen 👨‍🍳</h2><div style="display:flex; gap:15px; align-items:center;"><a href="/chef/history" style="color:#6b7280; font-size:1.2rem;" title="History"><i class="fa-solid fa-clock-rotate-left"></i></a><i class="fa-solid fa-bell" style="color:#1f2937; font-size:24px; cursor:pointer;" onclick="promptPush()"></i></div></div>' + (html||'<p style="color:#6b7280; text-align:center; margin-top:50px; font-weight:600;">No pending orders.</p>') + '</body></html>');
+
+    const newOrdersCount = o.filter(x => !x.isCancelled && (x.trackingStatus === 'Confirmed' || x.trackingStatus === 'In Queue')).length;
+    const alarmScript = newOrdersCount > 0 ? `
+    <audio id="orderAlarm" src="https://actions.google.com/sounds/v1/alarms/phone_ring.ogg" preload="auto"></audio>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            let alarm = document.getElementById("orderAlarm");
+            let playPromise = alarm.play();
+            if (playPromise !== undefined) {
+                playPromise.catch(error => {
+                    let btn = document.createElement('button');
+                    btn.innerHTML = '🔊 TAP TO ENABLE CHEF ALARM';
+                    btn.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;z-index:9999;background:rgba(245, 158, 11, 0.9);color:white;font-size:2rem;font-weight:bold;border:none;cursor:pointer;';
+                    btn.onclick = function() { alarm.play(); document.body.removeChild(btn); };
+                    document.body.appendChild(btn);
+                });
+            }
+        });
+    </script>` : '';
+
+    res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="refresh" content="15"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"><style>body{background:#f9fafb; font-family:sans-serif; margin:0; color:#111827;}</style>' + osScript + '</head><body><div style="background:#fff; padding:15px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e5e7eb; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"><h2 style="color:#4f46e5; margin:0; font-weight:700;">Live Kitchen 👨‍🍳</h2><div style="display:flex; gap:15px; align-items:center;"><a href="/chef/history" style="color:#6b7280; font-size:1.2rem;" title="History"><i class="fa-solid fa-clock-rotate-left"></i></a><i class="fa-solid fa-bell" style="color:#1f2937; font-size:24px; cursor:pointer;" onclick="promptPush()"></i></div></div>' + (html||'<p style="color:#6b7280; text-align:center; margin-top:50px; font-weight:600;">No pending orders.</p>') + alarmScript + '</body></html>');
 });
 
 router.get('/chef/history', async (req, res) => {

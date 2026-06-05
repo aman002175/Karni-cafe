@@ -67,7 +67,25 @@ router.get('/admin/orders', isAdmin, async (req, res) => {
     const cafeHtml = renderOrders(orders.filter(o => o.orderType !== 'Delivery'));
     const delHtml = renderOrders(orders.filter(o => o.orderType === 'Delivery'));
 
-    res.send(head.replace('</head>', '<meta http-equiv="refresh" content="15"></head>') + nav + '<h2 style="padding:0 20px; color:#4f46e5;"><i class="fa-solid fa-utensils"></i> Live Inquiries - Dine-In</h2>' + (cafeHtml || '<p style="padding:0 20px; color:#666;">No dine-in orders.</p>') + '<h2 style="padding:0 20px; color:#10b981; margin-top:30px;"><i class="fa-solid fa-motorcycle"></i> Live Inquiries - Delivery</h2>' + (delHtml || '<p style="padding:0 20px; color:#666;">No delivery orders.</p>') + '<br><br></body></html>');
+    const alarmScript = orders.length > 0 ? `
+    <audio id="orderAlarm" src="https://actions.google.com/sounds/v1/alarms/phone_ring.ogg" preload="auto"></audio>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            let alarm = document.getElementById("orderAlarm");
+            let playPromise = alarm.play();
+            if (playPromise !== undefined) {
+                playPromise.catch(error => {
+                    let btn = document.createElement('button');
+                    btn.innerHTML = '🔊 TAP TO ENABLE NEW ORDER ALARM';
+                    btn.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;z-index:9999;background:rgba(239, 68, 68, 0.9);color:white;font-size:2rem;font-weight:bold;border:none;cursor:pointer;';
+                    btn.onclick = function() { alarm.play(); document.body.removeChild(btn); };
+                    document.body.appendChild(btn);
+                });
+            }
+        });
+    </script>` : '';
+
+    res.send(head.replace('</head>', '<meta http-equiv="refresh" content="15"></head>') + nav + '<h2 style="padding:0 20px; color:#4f46e5;"><i class="fa-solid fa-utensils"></i> Live Inquiries - Dine-In</h2>' + (cafeHtml || '<p style="padding:0 20px; color:#666;">No dine-in orders.</p>') + '<h2 style="padding:0 20px; color:#10b981; margin-top:30px;"><i class="fa-solid fa-motorcycle"></i> Live Inquiries - Delivery</h2>' + (delHtml || '<p style="padding:0 20px; color:#666;">No delivery orders.</p>') + alarmScript + '<br><br></body></html>');
 });
 router.post('/admin/push/:id', isAdmin, async (req, res) => { 
     const o = await Order.findById(req.params.id);
