@@ -48,22 +48,40 @@ router.get('/chef/dash', async (req, res) => {
 
     const newOrdersCount = o.filter(x => !x.isCancelled && (x.trackingStatus === 'Confirmed' || x.trackingStatus === 'In Queue')).length;
     const alarmScript = newOrdersCount > 0 ? `
-    <audio id="orderAlarm" src="https://actions.google.com/sounds/v1/alarms/phone_ring.ogg" preload="auto"></audio>
+    <audio id="orderAlarm" src="https://actions.google.com/sounds/v1/alarms/phone_ring.ogg" preload="auto" loop></audio>
     <script>
         document.addEventListener("DOMContentLoaded", function() {
             let alarm = document.getElementById("orderAlarm");
-            let playPromise = alarm.play();
-            if (playPromise !== undefined) {
-                playPromise.catch(error => {
-                    let btn = document.createElement('button');
-                    btn.innerHTML = '🔊 TAP TO ENABLE CHEF ALARM';
-                    btn.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;z-index:9999;background:rgba(245, 158, 11, 0.9);color:white;font-size:2rem;font-weight:bold;border:none;cursor:pointer;';
-                    btn.onclick = function() { alarm.play(); document.body.removeChild(btn); };
-                    document.body.appendChild(btn);
-                });
+            let alarmEnabled = localStorage.getItem("karniChefAlarmEnabled");
+
+            function tryPlay() {
+                let p = alarm.play();
+                if (p !== undefined) {
+                    p.then(() => { localStorage.setItem("karniChefAlarmEnabled", "true"); }).catch(() => { showBtn(); });
+                }
+            }
+
+            function showBtn() {
+                if (document.getElementById("alarmBtn")) return;
+                let btn = document.createElement("button");
+                btn.id = "alarmBtn";
+                btn.innerHTML = "🔊 TAP TO ENABLE CHEF ALARM";
+                btn.style.cssText = "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9999;background:#f59e0b;color:white;font-size:1.3rem;font-weight:bold;border:none;cursor:pointer;padding:25px 40px;border-radius:15px;box-shadow:0 10px 30px rgba(245,158,11,0.5);";
+                btn.onclick = function() {
+                    alarm.play();
+                    localStorage.setItem("karniChefAlarmEnabled", "true");
+                    btn.remove();
+                };
+                document.body.appendChild(btn);
+            }
+
+            if (alarmEnabled === "true") {
+                tryPlay();
+            } else {
+                showBtn();
             }
         });
-    </script>` : '';
+    </script>` : `<script>localStorage.removeItem("karniChefAlarmEnabled");</script>`;
 
     res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="refresh" content="15"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"><style>body{background:#f9fafb; font-family:sans-serif; margin:0; color:#111827;}</style>' + osScript + '</head><body><div style="background:#fff; padding:15px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e5e7eb; box-shadow: 0 1px 2px rgba(0,0,0,0.05);"><h2 style="color:#4f46e5; margin:0; font-weight:700;">Live Kitchen 👨‍🍳</h2><div style="display:flex; gap:15px; align-items:center;"><a href="/chef/history" style="color:#6b7280; font-size:1.2rem;" title="History"><i class="fa-solid fa-clock-rotate-left"></i></a><i class="fa-solid fa-bell" style="color:#1f2937; font-size:24px; cursor:pointer;" onclick="promptPush()"></i></div></div>' + (html||'<p style="color:#6b7280; text-align:center; margin-top:50px; font-weight:600;">No pending orders.</p>') + alarmScript + '</body></html>');
 });
