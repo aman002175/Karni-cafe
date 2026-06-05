@@ -390,6 +390,11 @@ router.get('/', checkActive, async (req, res) => {
         marqueeTexts.push(`🎉 ${c.name || 'User'} received a VIP Promo: ${c.specialPromoDesc}!`);
     });
 
+    if (marqueeTexts.length === 0) {
+        marqueeTexts.push("🔥 Welcome to Karni Cafe! Join our VIP Club to earn Rewards, Coins & Special Promos! 🔥");
+        marqueeTexts.push("🛵 Fast & Fresh Delivery right to your door! Order Now!");
+    }
+
     let marqueeHTML = '';
     if (marqueeTexts.length > 0) {
         marqueeHTML = `<div style="background:#111827; color:#f59e0b; padding:8px 0; font-size:0.95rem; font-weight:600;"><marquee behavior="scroll" direction="left" scrollamount="6">${marqueeTexts.join('&nbsp;&nbsp;&nbsp;&nbsp;⭐&nbsp;&nbsp;&nbsp;&nbsp;')}</marquee></div>`;
@@ -399,7 +404,7 @@ router.get('/', checkActive, async (req, res) => {
     if (!req.user) {
         loginPopupHTML = `
         <div id="loginPromoPopup" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:9999; display:flex; justify-content:center; align-items:center; opacity:0; pointer-events:none; transition:opacity 0.4s;">
-            <div class="card" style="background:#fff; max-width:350px; width:90%; text-align:center; transform:translateY(30px); transition:transform 0.4s; position:relative; pointer-events:auto;">
+            <div class="card" style="background:#fff; max-width:350px; width:90%; text-align:center; transform:translateY(30px); transition:transform 0.4s; position:relative; pointer-events:auto; box-sizing:border-box;">
                 <div onclick="document.getElementById('loginPromoPopup').style.opacity='0'; setTimeout(()=>document.getElementById('loginPromoPopup').style.display='none',400);" style="position:absolute; top:10px; right:15px; font-size:1.8rem; color:#9ca3af; cursor:pointer;">&times;</div>
                 <div style="font-size:3rem; margin-top:-40px; background:#fff; border-radius:50%; width:80px; height:80px; line-height:80px; margin-left:auto; margin-right:auto; box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);">🎁</div>
                 <h2 style="margin:10px 0; color:#111827; font-family:'Bebas Neue'; letter-spacing:1px; font-size:2rem;">Join VIP Club!</h2>
@@ -409,7 +414,7 @@ router.get('/', checkActive, async (req, res) => {
                     <li>🎟️ Receive <b>Special Promos</b></li>
                     <li>📍 <b>Live Track</b> your food</li>
                 </ul>
-                <a href="/account" class="btn-primary" style="display:block; text-decoration:none; padding:14px; font-size:1.1rem;">Login / Register Now</a>
+                <a href="/account" class="btn-primary" style="display:block; width:100%; box-sizing:border-box; text-decoration:none; padding:14px; font-size:1.1rem;">Login / Register Now</a>
             </div>
         </div>
         <script>
