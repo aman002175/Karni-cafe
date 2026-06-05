@@ -584,10 +584,12 @@ router.get('/admin/analytics', isAdmin, async (req, res) => {
     let aiSuccess = false;
     const apiKey = process.env.GEMINI_API_KEY || (c && c.geminiApiKey);
     
-    // Cache logic: 30 minutes (1800000 ms)
+    // Cache logic: 30 minutes (1800000 ms) for success, 5 minutes (300000 ms) for failure
     if (apiKey) {
         try {
-            if (global.cachedAiStrategy && (Date.now() - global.lastAiStrategyTime < 1800000)) {
+            let timeSinceLastCall = global.lastAiStrategyTime ? (Date.now() - global.lastAiStrategyTime) : 9999999;
+            
+            if (global.cachedAiStrategy && timeSinceLastCall < 1800000) {
                 // Use cached data
                 let aiData = global.cachedAiStrategy;
                 strategyTitle = "🤖 [AI Cached] " + aiData.strategyTitle;
@@ -598,8 +600,9 @@ router.get('/admin/analytics', isAdmin, async (req, res) => {
                 recommendedDiscount = parseInt(aiData.recommendedDiscount) || 0;
                 recommendedFreeItem = aiData.recommendedFreeItem || "";
                 aiSuccess = true;
-            } else {
-                // Fetch fresh data
+            } else if (timeSinceLastCall >= 300000) {
+                // Fetch fresh data only if 5 minutes have passed since last attempt
+                global.lastAiStrategyTime = Date.now(); // Set immediately to prevent concurrent spam
                 const ai = new GoogleGenAI({ apiKey: apiKey });
                 let prompt = `You are a strategic cafe business consultant for Karni Cafe. 
 Analyze the following live data:
