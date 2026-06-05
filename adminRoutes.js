@@ -32,6 +32,32 @@ router.get(ADMIN_URL, (req, res) => res.send(
   '</div></body></html>'
 ));
 router.post(ADMIN_AUTH, async (req, res) => { try { const a = await Admin.findOne({username: req.body.u}); if(a && verifyPassword(req.body.p, a.password)){ req.session.isCafeAdmin=true; res.redirect('/admin/orders'); } else { res.redirect(ADMIN_URL); } } catch(e){ console.error('Login error:', e); res.redirect(ADMIN_URL); } });
+router.get('/admin/rescue', isAdmin, async (req, res) => {
+    const packagedItemsDb = await MenuItem.find({ isPackaged: true }).select('name');
+    const packagedNames = packagedItemsDb.map(i => (i.name || '').trim().toLowerCase());
+    
+    const chefOrders = await Order.find({ workflow: 'Chef' });
+    let rescued = 0;
+    for (const o of chefOrders) {
+        let allPackaged = true;
+        for (const item of o.items) {
+            const baseName = (item.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase();
+            if (!packagedNames.includes(baseName)) {
+                allPackaged = false;
+                break;
+            }
+        }
+        if (allPackaged) {
+            if (o.orderType === 'Delivery') {
+                await Order.findByIdAndUpdate(o._id, { workflow: 'Serving', trackingStatus: 'Ready' });
+            } else {
+                await Order.findByIdAndUpdate(o._id, { workflow: 'Serving', trackingStatus: 'Ready to Serve' });
+            }
+            rescued++;
+        }
+    }
+    res.send("<h2 style='font-family:sans-serif;'>Rescued " + rescued + " stuck orders!</h2><a href='/admin/orders'>Back to Orders</a>");
+});
 
 router.get('/admin/orders', isAdmin, async (req, res) => {
     const orders = await Order.find({ workflow: 'Admin' });
