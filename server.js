@@ -78,6 +78,18 @@ app.use((req, res, next) => {
     next();
 });
 
+// 📱 Dedicated APK Download Route (with proper headers for Android DownloadManager)
+app.get('/KarniCafe.apk', (req, res) => {
+    const filePath = require('path').join(__dirname, 'public', 'KarniCafe.apk');
+    const fs = require('fs');
+    if (!fs.existsSync(filePath)) {
+        return res.status(404).send('APK not found');
+    }
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+    res.setHeader('Content-Disposition', 'attachment; filename=KarniCafe.apk');
+    res.sendFile(filePath);
+});
+
 app.use(express.static('public'));
 
 // 🛡️ SECURITY SHIELD 4: Secure Session Configuration
