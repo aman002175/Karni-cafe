@@ -19,7 +19,7 @@ router.get('/chef/dash', async (req, res) => {
     // Filter: only show orders that have at least one NON-packaged item
     const o = allOrders.filter(x => {
         if (!x.items || x.items.length === 0) return true;
-        return x.items.some(item => !packagedNames.includes(item.name));
+        return x.items.some(item => !packagedNames.includes(item.name.replace(/\s*\([^)]*\)\s*$/, '').trim()));
     });
     
     let html = o.map(x => {
@@ -27,7 +27,7 @@ router.get('/chef/dash', async (req, res) => {
         
         // Only show non-packaged items to chef, mark packaged ones as auto-ready
         let itemList = (x.items && x.items.length) ? x.items.map(i => {
-            let isPackaged = packagedNames.includes(i.name);
+            let isPackaged = packagedNames.includes(i.name.replace(/\s*\([^)]*\)\s*$/, '').trim());
             if (isPackaged) {
                 return '<div style="display:flex; justify-content:space-between; border-bottom:1px dashed #e5e7eb; padding:10px 0; color:#9ca3af; font-size:1rem;"><span>'+i.name+' <span style="font-size:0.7rem; background:#d1fae5; color:#065f46; padding:2px 6px; border-radius:10px;">📦 Packed</span></span><b style="color:#9ca3af;">x'+i.qty+'</b></div>';
             }
@@ -77,7 +77,7 @@ router.get('/chef/history', async (req, res) => {
         if (!x.items || x.items.length === 0) return true;
         let allPackaged = true;
         for (let item of x.items) {
-            if (!packagedNames.includes(item.name)) {
+            if (!packagedNames.includes(item.name.replace(/\s*\([^)]*\)\s*$/, '').trim())) {
                 allPackaged = false;
                 break;
             }

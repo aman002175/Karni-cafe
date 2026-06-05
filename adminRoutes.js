@@ -43,11 +43,11 @@ router.get('/admin/orders', isAdmin, async (req, res) => {
             ? '<a href="'+o.tableNo+'" target="_blank" style="color:#3b82f6; text-decoration:underline; font-weight:bold;"><i class="fa-solid fa-map-location-dot"></i> Open Map</a>'
             : 'Loc: ' + o.tableNo;
 
-        let allPackaged = o.items.length > 0 && o.items.every(i => packagedNames.includes(i.name));
+        let allPackaged = o.items.length > 0 && o.items.every(i => packagedNames.includes(i.name.replace(/\s*\([^)]*\)\s*$/, '').trim()));
         let btnHtml = allPackaged ? '<button class="btn-green" style="background:#8b5cf6;">Dispatch 📦</button>' : '<button class="btn-green">Chef 👨‍🍳</button>';
 
         let itemsHtml = o.items.map(i => {
-            let pFlag = packagedNames.includes(i.name) ? ' <span style="font-size:0.7rem; background:#e0e7ff; color:#4338ca; padding:2px 6px; border-radius:10px; font-weight:bold;">📦 Packed</span>' : '';
+            let pFlag = packagedNames.includes(i.name.replace(/\s*\([^)]*\)\s*$/, '').trim()) ? ' <span style="font-size:0.7rem; background:#e0e7ff; color:#4338ca; padding:2px 6px; border-radius:10px; font-weight:bold;">📦 Packed</span>' : '';
             return i.name + pFlag + ' x' + i.qty;
         }).join('<br>');
 
@@ -111,10 +111,11 @@ router.post('/admin/push/:id', isAdmin, async (req, res) => {
     const o = await Order.findById(req.params.id);
     if (!o) return res.redirect('/admin/orders');
     
-    // Check if all items are packaged
+    // Check if all items are packaged (strip size suffix like '(S)' from order item names)
     let allPackaged = true;
     for (const item of o.items) {
-        const menuItem = await MenuItem.findOne({ name: item.name });
+        const baseName = item.name.replace(/\s*\([^)]*\)\s*$/, '').trim();
+        const menuItem = await MenuItem.findOne({ name: baseName });
         if (!menuItem || !menuItem.isPackaged) {
             allPackaged = false;
             break;
