@@ -583,7 +583,7 @@ router.get('/admin/analytics', isAdmin, async (req, res) => {
     let avgOrderValue = resolvedCount > 0 ? (rev / resolvedCount) : 0;
 
     let aiSuccess = false;
-    const isAiEnabled = process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.DEEPSEEK_API_KEY || (c && c.geminiApiKey);
+    const isAiEnabled = process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.OPENROUTER_API_KEY || (c && c.geminiApiKey);
     
     // Cache logic: 30 minutes (1800000 ms) for success, 5 minutes (300000 ms) for failure
     if (isAiEnabled) {

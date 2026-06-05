@@ -52,10 +52,10 @@ async function callGroq(messages, systemInstruction, apiKey, isJsonFormat) {
     return data.choices[0].message.content;
 }
 
-async function callDeepSeek(messages, systemInstruction, apiKey, isJsonFormat) {
-    const url = "https://api.deepseek.com/chat/completions";
+async function callOpenRouter(messages, systemInstruction, apiKey, isJsonFormat) {
+    const url = "https://openrouter.ai/api/v1/chat/completions";
     const body = {
-        model: "deepseek-chat",
+        model: "moonshotai/moonshot-v1-8k", // Kimi model on OpenRouter
         messages: convertToOpenAI(systemInstruction, messages)
     };
     if (isJsonFormat) body.response_format = { type: "json_object" };
@@ -64,12 +64,14 @@ async function callDeepSeek(messages, systemInstruction, apiKey, isJsonFormat) {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
-            "Authorization": `Bearer ${apiKey}`
+            "Authorization": `Bearer ${apiKey}`,
+            "HTTP-Referer": "https://karni-cafe.onrender.com", // Required by OpenRouter
+            "X-Title": "Karni Cafe AI"
         },
         body: JSON.stringify(body)
     });
     
-    if (!res.ok) throw new Error(`DeepSeek API Error: ${res.status} ${await res.text()}`);
+    if (!res.ok) throw new Error(`OpenRouter API Error: ${res.status} ${await res.text()}`);
     const data = await res.json();
     return data.choices[0].message.content;
 }
@@ -92,13 +94,13 @@ async function generateContentWithFallback(messages, systemInstruction, isJsonFo
     const keys = {
         groq: process.env.GROQ_API_KEY,
         gemini: process.env.GEMINI_API_KEY || (dbConfig && dbConfig.geminiApiKey),
-        deepseek: process.env.DEEPSEEK_API_KEY
+        openrouter: process.env.OPENROUTER_API_KEY
     };
 
     const providers = [
         { name: 'Groq', key: keys.groq, fn: callGroq },
         { name: 'Gemini', key: keys.gemini, fn: callGemini },
-        { name: 'DeepSeek', key: keys.deepseek, fn: callDeepSeek }
+        { name: 'OpenRouter (Kimi)', key: keys.openrouter, fn: callOpenRouter }
     ];
 
     let lastError = null;
@@ -119,7 +121,7 @@ async function generateContentWithFallback(messages, systemInstruction, isJsonFo
         }
     }
 
-    if (!lastError) throw new Error("No AI API Keys configured (Groq, Gemini, DeepSeek).");
+    if (!lastError) throw new Error("No AI API Keys configured (Groq, Gemini, OpenRouter).");
     throw new Error(`All configured AI providers failed. Last Error: ${lastError.message}`);
 }
 
