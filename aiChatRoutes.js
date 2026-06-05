@@ -25,9 +25,9 @@ router.post('/api/ai-chat', async (req, res) => {
             if (item.priceL > 0) sizes.push(`L ₹${item.priceL}`);
             
             if (sizes.length > 0) {
-                menuText += `- ${item.name} (Sizes: ${sizes.join(', ')})\n`;
+                menuText += `- [${item.category}] ${item.name} (Sizes: ${sizes.join(', ')})\n`;
             } else {
-                menuText += `- ${item.name} (₹${item.price})\n`;
+                menuText += `- [${item.category}] ${item.name} (₹${item.price})\n`;
             }
         });
 
@@ -36,8 +36,9 @@ router.post('/api/ai-chat', async (req, res) => {
         if (config.aiPromoActive && config.aiPromoCode) promos += `- Secret AI Promo: ${config.aiPromoCode} (₹${config.aiPromoDiscount} OFF)\n`;
         if (config.loyalCouponCode) promos += `- VIP Coupon: ${config.loyalCouponCode} (₹${config.loyalCouponDiscount} OFF for VIPs)\n`;
 
-        const systemInstruction = `You are Karni Cafe AI Assistant.
+const systemInstruction = `You are Karni Cafe AI Assistant.
 Speak politely in Hinglish (Hindi + English). Be enthusiastic and concise.
+NOTE: Pay close attention to the [Category] tags in the menu. Do not confuse drink names (like "Slice") with food (like pizza slice).
 
 Here is the cafe's current menu:
 ${menuText}
