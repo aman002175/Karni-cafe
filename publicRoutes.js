@@ -584,7 +584,10 @@ router.get('/', checkActive, async (req, res) => {
         <div id="aiChatBox" style="position:fixed; bottom:150px; right:20px; width:350px; height:500px; max-height:70vh; background:white; border-radius:15px; box-shadow:0 10px 30px rgba(0,0,0,0.15); display:none; flex-direction:column; z-index:1000; border:1px solid #e5e7eb; overflow:hidden;">
             <div style="background:linear-gradient(135deg, #6366f1, #a855f7); padding:15px; color:white; font-weight:bold; display:flex; justify-content:space-between; align-items:center;">
                 <span><i class="fa-solid fa-robot"></i> Karni Cafe AI Assistant</span>
-                <i class="fa-solid fa-times" onclick="toggleChat()" style="cursor:pointer; font-size:1.2rem;"></i>
+                <div>
+                    <i class="fa-solid fa-trash" onclick="clearChat()" style="cursor:pointer; font-size:1.1rem; margin-right:15px;" title="Clear Chat"></i>
+                    <i class="fa-solid fa-times" onclick="toggleChat()" style="cursor:pointer; font-size:1.2rem;" title="Close"></i>
+                </div>
             </div>
             <div id="aiChatMessages" style="flex:1; padding:15px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; background:#f9fafb;">
                 <div style="background:#e0e7ff; color:#3730a3; padding:10px 15px; border-radius:15px 15px 15px 0; max-width:85%; align-self:flex-start; font-size:0.9rem;">
@@ -598,7 +601,23 @@ router.get('/', checkActive, async (req, res) => {
         </div>
         <style>@keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }</style>
         <script>
-            let chatHistory = [];
+            let chatHistory = JSON.parse(localStorage.getItem('karniAiChat')) || [];
+            
+            window.addEventListener('load', () => {
+                chatHistory.forEach(msg => {
+                    appendMsg(msg.parts[0].text, msg.role === 'user');
+                });
+            });
+
+            function clearChat() {
+                if(confirm("Are you sure you want to clear the chat?")) {
+                    localStorage.removeItem('karniAiChat');
+                    chatHistory = [];
+                    const msgs = document.getElementById('aiChatMessages');
+                    msgs.innerHTML = '<div style="background:#e0e7ff; color:#3730a3; padding:10px 15px; border-radius:15px 15px 15px 0; max-width:85%; align-self:flex-start; font-size:0.9rem;">Hello! Main Karni Cafe ka AI assistant hoon. Main aapka order lene mein help kar sakta hoon. Aaj kya khayenge? 😊</div>';
+                }
+            }
+
             function toggleChat() {
                 const box = document.getElementById('aiChatBox');
                 box.style.display = box.style.display === 'none' || box.style.display === '' ? 'flex' : 'none';
@@ -627,6 +646,7 @@ router.get('/', checkActive, async (req, res) => {
                 appendMsg(text, true);
                 input.value = '';
                 chatHistory.push({ role: 'user', parts: [{ text: text }] });
+                localStorage.setItem('karniAiChat', JSON.stringify(chatHistory));
                 
                 const msgs = document.getElementById('aiChatMessages');
                 const loadId = 'load-' + Date.now();
@@ -645,8 +665,11 @@ router.get('/', checkActive, async (req, res) => {
                     if(data.error) {
                         appendMsg(data.error, false);
                     } else {
-                        if(data.reply) appendMsg(data.reply, false);
-                        if(data.reply) chatHistory.push({ role: 'model', parts: [{ text: data.reply }] });
+                        if(data.reply) {
+                            appendMsg(data.reply, false);
+                            chatHistory.push({ role: 'model', parts: [{ text: data.reply }] });
+                            localStorage.setItem('karniAiChat', JSON.stringify(chatHistory));
+                        }
                         
                         if(data.cartUpdates) {
                             cart = data.cartUpdates;
