@@ -83,4 +83,36 @@ Checkout Rules:
     }
 });
 
+const isAdminApi = (req, res, next) => { if (req.session.isCafeAdmin) next(); else res.status(403).json({error: "Unauthorized"}); };
+
+router.post('/admin/ai-strategy', isAdminApi, async (req, res) => {
+    try {
+        const config = await StoreSetting.findOne({ appId: 'karni_core' });
+        const apiKey = process.env.GEMINI_API_KEY || (config && config.geminiApiKey);
+        if (!apiKey) return res.status(400).json({ error: "Gemini API Key missing!" });
+
+        const ai = new GoogleGenAI({ apiKey: apiKey });
+        const { contextType, data } = req.body;
+        
+        let prompt = "";
+        if (contextType === 'analytics') {
+            prompt = `You are an expert Cafe Business Consultant for Karni Cafe. Analyze this business data and provide 3-4 highly actionable strategic insights (e.g., peak hour promotions, upselling items). Data: ${JSON.stringify(data)}`;
+        } else if (contextType === 'loyalty') {
+            prompt = `You are a CRM expert for Karni Cafe. Analyze this customer data and suggest which customers should be given VIP status or what win-back offers to send. Data: ${JSON.stringify(data)}`;
+        } else if (contextType === 'marketing') {
+            prompt = `You are a creative Marketing AI. Write 3 catchy SMS/WhatsApp promotional messages in Hinglish (Hindi + English) using these active promos/menu context. Add emojis. Data: ${JSON.stringify(data)}`;
+        }
+
+        const response = await ai.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: prompt,
+        });
+
+        res.json({ insights: response.text });
+    } catch (e) {
+        console.error("AI Strategy Error:", e);
+        res.status(500).json({ error: e.message });
+    }
+});
+
 module.exports = router;
