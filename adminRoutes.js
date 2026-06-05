@@ -822,6 +822,16 @@ router.get('/admin/settings', isAdmin, async (req, res) => {
 
                 <label style="color:#4b5563; font-size:0.9rem;">Delivery Radius (Km)</label>
                 <input type="number" step="any" name="radius" value="${c.deliveryRadiusKm || 5}" class="form-input">
+                
+                <h4 style="margin: 15px 0 5px 0; color:#4f46e5;"><i class="fa-solid fa-robot"></i> AI Chatbot Setup</h4>
+                <label style="color:#4b5563; font-size:0.9rem;">Gemini API Key</label>
+                <input type="password" name="geminiKey" value="${c.geminiApiKey || ''}" placeholder="AI Studio Key" class="form-input">
+                
+                <label style="color:#4b5563; font-size:0.9rem;">Enable AI Chatbot?</label>
+                <select name="aiChatbot" class="form-input">
+                    <option value="true" ${c.enableAiChatbot ? 'selected' : ''}>ON</option>
+                    <option value="false" ${!c.enableAiChatbot ? 'selected' : ''}>OFF</option>
+                </select>
 
                 <label style="color:#4b5563; font-size:0.9rem;">Estimated Time of Service (ETS Minutes)</label>
                 <input type="number" name="ets" value="${c.etsMinutes || 45}" class="form-input">
@@ -955,7 +965,9 @@ router.post('/admin/toggles', isAdmin, async (req, res) => {
                 latitude: parseFloat(req.body.lat),
                 longitude: parseFloat(req.body.lng),
                 deliveryRadiusKm: parseFloat(req.body.radius),
-                etsMinutes: parseInt(req.body.ets)
+                etsMinutes: parseInt(req.body.ets),
+                geminiApiKey: req.body.geminiKey,
+                enableAiChatbot: req.body.aiChatbot === 'true'
             }
         ); 
         res.redirect('/admin/settings');

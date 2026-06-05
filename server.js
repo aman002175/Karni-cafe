@@ -201,11 +201,13 @@ const publicRoutes = require('./publicRoutes');
 const adminRoutes = require('./adminRoutes');
 const chefRoutes = require('./chefRoutes');
 const servingRoutes = require('./servingRoutes');
+const aiChatRoutes = require('./aiChatRoutes');
 
 app.use('/', publicRoutes);
 app.use('/', adminRoutes);
 app.use('/', chefRoutes);
 app.use('/', servingRoutes);
+app.use('/', aiChatRoutes);
 
 // ✅ FIX: Global 404 handler
 app.use((req, res) => {

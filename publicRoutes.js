@@ -577,6 +577,99 @@ router.get('/', checkActive, async (req, res) => {
 
     res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0">' + headStyles + osScript + '<script>let feeConfig = ' + (config.deliveryCharge || 0) + '; window.savedUserAddress = "' + userAddress + '"; window.coinRedeemThreshold = ' + (config.coinRedeemThreshold || 100) + '; window.coinMinOrderValue = ' + (config.coinMinOrderValue || 100) + '; window._csrf = "' + req.csrfToken() + '";</script>' + masterLogicScript + '</head><body>' + marqueeHTML + appUpdateScript +
     '<div class="nav-bar"><div onclick="document.getElementById(\'sideMenu\').classList.toggle(\'active\')" style="color:#111827; font-size:24px; cursor:pointer;"><i class="fa-solid fa-bars"></i></div><b style="color:#4f46e5; font-size:1.8rem; font-family:\'Bebas Neue\';">KARNI CAFE</b>' + navHeaderIcons + '</div>' +
+    let chatbotHTML = '';
+    if (config.enableAiChatbot) {
+        chatbotHTML = `
+        <div id="aiChatBtn" onclick="toggleChat()" style="position:fixed; bottom:80px; right:20px; width:60px; height:60px; background:linear-gradient(135deg, #6366f1, #a855f7); border-radius:50%; box-shadow:0 10px 20px rgba(99,102,241,0.4); display:flex; justify-content:center; align-items:center; cursor:pointer; z-index:1000; animation: bounce 2s infinite;">
+            <i class="fa-solid fa-robot" style="color:white; font-size:28px;"></i>
+        </div>
+        <div id="aiChatBox" style="position:fixed; bottom:150px; right:20px; width:350px; height:500px; max-height:70vh; background:white; border-radius:15px; box-shadow:0 10px 30px rgba(0,0,0,0.15); display:none; flex-direction:column; z-index:1000; border:1px solid #e5e7eb; overflow:hidden;">
+            <div style="background:linear-gradient(135deg, #6366f1, #a855f7); padding:15px; color:white; font-weight:bold; display:flex; justify-content:space-between; align-items:center;">
+                <span><i class="fa-solid fa-robot"></i> Karni Cafe AI Assistant</span>
+                <i class="fa-solid fa-times" onclick="toggleChat()" style="cursor:pointer; font-size:1.2rem;"></i>
+            </div>
+            <div id="aiChatMessages" style="flex:1; padding:15px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; background:#f9fafb;">
+                <div style="background:#e0e7ff; color:#3730a3; padding:10px 15px; border-radius:15px 15px 15px 0; max-width:85%; align-self:flex-start; font-size:0.9rem;">
+                    Hello! Main Karni Cafe ka AI assistant hoon. Main aapka order lene mein help kar sakta hoon. Aaj kya khayenge? 😊
+                </div>
+            </div>
+            <div style="padding:15px; background:white; border-top:1px solid #e5e7eb; display:flex; gap:10px; align-items:center;">
+                <input id="aiChatInput" type="text" placeholder="Type your order..." style="flex:1; border:1px solid #e5e7eb; padding:10px 15px; border-radius:20px; outline:none; font-size:0.9rem;" onkeypress="if(event.key==='Enter') sendAiMessage()">
+                <button onclick="sendAiMessage()" style="background:#4f46e5; color:white; border:none; width:40px; height:40px; border-radius:50%; cursor:pointer; display:flex; justify-content:center; align-items:center;"><i class="fa-solid fa-paper-plane"></i></button>
+            </div>
+        </div>
+        <style>@keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }</style>
+        <script>
+            let chatHistory = [];
+            function toggleChat() {
+                const box = document.getElementById('aiChatBox');
+                box.style.display = box.style.display === 'none' || box.style.display === '' ? 'flex' : 'none';
+            }
+            function appendMsg(text, isUser) {
+                const msgs = document.getElementById('aiChatMessages');
+                const div = document.createElement('div');
+                div.style.padding = '10px 15px';
+                div.style.borderRadius = isUser ? '15px 15px 0 15px' : '15px 15px 15px 0';
+                div.style.maxWidth = '85%';
+                div.style.fontSize = '0.9rem';
+                div.style.marginBottom = '10px';
+                if(isUser) {
+                    div.style.background = '#4f46e5'; div.style.color = 'white'; div.style.alignSelf = 'flex-end';
+                } else {
+                    div.style.background = '#e0e7ff'; div.style.color = '#3730a3'; div.style.alignSelf = 'flex-start';
+                }
+                div.innerText = text;
+                msgs.appendChild(div);
+                msgs.scrollTop = msgs.scrollHeight;
+            }
+            async function sendAiMessage() {
+                const input = document.getElementById('aiChatInput');
+                const text = input.value.trim();
+                if(!text) return;
+                appendMsg(text, true);
+                input.value = '';
+                chatHistory.push({ role: 'user', parts: [{ text: text }] });
+                
+                const msgs = document.getElementById('aiChatMessages');
+                const loadId = 'load-' + Date.now();
+                msgs.innerHTML += '<div id="'+loadId+'" style="align-self:flex-start; color:#6b7280; font-size:0.8rem; margin-bottom:10px;"><i class="fa-solid fa-circle-notch fa-spin"></i> AI is thinking...</div>';
+                msgs.scrollTop = msgs.scrollHeight;
+                
+                try {
+                    const res = await fetch('/api/ai-chat', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'x-csrf-token': window._csrf || '' },
+                        body: JSON.stringify({ messages: chatHistory, cart: cart })
+                    });
+                    const data = await res.json();
+                    document.getElementById(loadId).remove();
+                    
+                    if(data.error) {
+                        appendMsg(data.error, false);
+                    } else {
+                        if(data.reply) appendMsg(data.reply, false);
+                        if(data.reply) chatHistory.push({ role: 'model', parts: [{ text: data.reply }] });
+                        
+                        if(data.cartUpdates) {
+                            cart = data.cartUpdates;
+                            // Reset quantity UI first
+                            document.querySelectorAll('.qty-box span').forEach(el => el.innerText = '0');
+                            updateBar();
+                        }
+                        if(data.triggerCheckout === true) {
+                            document.getElementById('orderModal').style.display = 'block';
+                        }
+                    }
+                } catch(e) {
+                    document.getElementById(loadId).remove();
+                    appendMsg("Sorry, network issue!", false);
+                }
+            }
+        </script>
+        `;
+    }
+
+    res.send(headHTML +
     '<div id="sideMenu" class="side-menu"><div onclick="document.getElementById(\'sideMenu\').classList.remove(\'active\')" style="color:#111827; font-size:30px; cursor:pointer; margin-bottom:30px; text-align:right;">×</div><a href="/"><i class="fa-solid fa-house"></i> Home</a>' + accountSidebarLink + '<a href="javascript:void(0)" onclick="document.getElementById(\'menuModal\').style.display=\'block\'"><i class="fa-solid fa-book-open"></i> Menu Card</a><a href="javascript:void(0)" onclick="document.getElementById(\'trackModal\').style.display=\'flex\'"><i class="fa-solid fa-location-dot"></i> Track Order</a><a href="javascript:void(0)" onclick="document.getElementById(\'hallModal\').style.display=\'flex\'"><i class="fa-solid fa-champagne-glasses"></i> Party Hall</a><a href="#footer"><i class="fa-solid fa-phone"></i> Contact Us</a>' + appVersionBadge + '</div>' +
     '<div class="hero"><h1 style="font-family:\'Bebas Neue\'; font-size:4.2rem; color:#111827; letter-spacing:1px; margin:0;">KARNI CAFE</h1><p style="color:#4b5563; font-size:1.2rem; margin:5px 0 0 0; font-weight:500;">Deliciously Yours <span style="color:#ef4444;">❤️</span></p></div>' +
     bannerHTML +
@@ -591,6 +684,7 @@ router.get('/', checkActive, async (req, res) => {
     coinsBoxHTML +
     '<label style="font-size:0.75rem; color:#6b7280; display:block; margin-bottom:4px; font-weight:600;">Payment Method</label><select name="pay" class="form-input"><option value="Cash">Cash / Pay at Counter</option>' + (config.onlinePaymentActive ? '<option value="Online">Online UPI</option>' : '') + '</select><h3 id="modalTotal" style="text-align:right; border-top:1px solid #e5e7eb; padding-top:15px; color:#111827;"></h3><label style="display:flex; align-items:flex-start; text-align:left; gap:10px; margin-bottom:20px; font-size:0.9rem; color:#9ca3af; cursor:pointer;"><input type="checkbox" id="termsOrderCheck" style="margin-top:4px; transform:scale(1.2);"><span>I agree to the <a href="/terms" target="_blank" style="color:#4f46e5;">Terms & Conditions</a> and <a href="/privacy" target="_blank" style="color:#4f46e5;">Privacy Policy</a>.</span></label><button type="button" onclick="safeSubmit()" class="btn-primary">CONFIRM ORDER 🚀</button><button type="button" onclick="document.getElementById(\'orderModal\').style.display=\'none\'" style="background:none; border:none; color:#6b7280; margin-top:15px; width:100%; cursor:pointer; font-weight:600;">Cancel</button></form></div></div>' +
     '<style>@keyframes bHrt { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.3); } }</style><footer id="footer" class="footer"><div style="margin-bottom:15px;"><a href="/terms">Terms</a> | <a href="/refund">Refunds</a> | <a href="/privacy">Privacy</a></div><div style="margin-bottom:15px; font-size:1.1rem; color:#374151;"><i class="fa-solid fa-location-dot" style="color:#4f46e5;"></i> <a href="https://www.google.com/maps/search/Karni+Cafe+Hanumangarh+Town" target="_blank" style="color:#374151; text-decoration:none; font-weight:500;">Hanumangarh Town</a></div><div style="margin: 20px 0;"><a href="tel:+919588896647" style="color:#10b981; font-size:2rem; margin:0 15px;"><i class="fa-solid fa-phone"></i></a><a href="https://wa.me/919588896647" style="color:#25D366; font-size:2rem; margin:0 15px;"><i class="fa-brands fa-whatsapp"></i></a><a href="https://instagram.com/karnicafe" style="color:#E1306C; font-size:2rem; margin:0 15px;"><i class="fa-brands fa-instagram"></i></a></div><div style="color:#6b7280;">© 2026 Karni Cafe. Designed & Developed by <span style="color:#ef4444; display:inline-block; animation: bHrt 1s infinite;">♥</span> <a href="https://aman-bishnoi-wrold.oneapp.dev" target="_blank" style="color:#4f46e5; font-weight:bold; text-decoration:none;">29 Dev\'s</a>.</div></footer><div id="advRobot" class="adv-idle"><svg viewBox="0 0 200 250" width="100%" height="100%"><defs><linearGradient id="bodyGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffffff" /><stop offset="100%" stop-color="#cbd5e1" /></linearGradient><linearGradient id="faceGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#312e81" /><stop offset="100%" stop-color="#1e1b4b" /></linearGradient><filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="6" flood-opacity="0.15" /></filter><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter></defs><g class="rb-leg-l" transform-origin="70 210"><rect x="60" y="210" width="12" height="30" rx="6" fill="#312e81" /><rect x="55" y="230" width="20" height="15" rx="5" fill="#1e293b" /></g><g class="rb-leg-r" transform-origin="140 210"><rect x="130" y="210" width="12" height="30" rx="6" fill="#312e81" /><rect x="125" y="230" width="20" height="15" rx="5" fill="#1e293b" /></g><g class="rb-arm-l" transform-origin="60 140"><path d="M 60 140 Q 20 180 40 210" fill="none" stroke="#312e81" stroke-width="12" stroke-linecap="round" /><rect x="15" y="190" width="40" height="50" rx="4" fill="#3b82f6" transform="rotate(-15 35 215)" /><line x1="25" y1="200" x2="45" y2="200" stroke="#fff" stroke-width="3" transform="rotate(-15 35 215)" /><line x1="25" y1="210" x2="40" y2="210" stroke="#fff" stroke-width="3" transform="rotate(-15 35 215)" /><circle cx="40" cy="210" r="8" fill="#cbd5e1" /></g><g class="rb-arm-r" transform-origin="140 140"><path d="M 140 140 Q 180 180 160 210" fill="none" stroke="#312e81" stroke-width="12" stroke-linecap="round" /><rect x="155" y="190" width="6" height="35" rx="3" fill="#fbbf24" transform="rotate(30 158 207)" /><polygon points="155,225 161,225 158,235" fill="#1e293b" transform="rotate(30 158 207)" /><circle cx="160" cy="210" r="8" fill="#cbd5e1" /></g><rect x="50" y="120" width="100" height="110" rx="40" fill="url(#bodyGrad)" filter="url(#shadow)" class="rb-body" /><g class="rb-body" transform="translate(100, 135)"><path d="M -15 -10 L -15 10 L 0 0 Z" fill="#fbbf24" /><path d="M 15 -10 L 15 10 L 0 0 Z" fill="#fbbf24" /><circle cx="0" cy="0" r="4" fill="#f59e0b" /></g><g class="rb-head"><rect x="95" y="10" width="10" height="30" fill="#94a3b8" /><rect x="60" y="5" width="80" height="25" rx="5" fill="#312e81" /><text x="100" y="22" fill="#fbbf24" font-size="12" font-family="sans-serif" font-weight="bold" text-anchor="middle">WELCOME</text><rect x="30" y="35" width="140" height="90" rx="40" fill="url(#bodyGrad)" filter="url(#shadow)" /><rect x="45" y="45" width="110" height="70" rx="25" fill="url(#faceGrad)" /><g class="rb-eyes" filter="url(#glow)"><rect x="65" y="65" width="14" height="22" rx="7" fill="#fbbf24" /><rect x="120" y="65" width="14" height="22" rx="7" fill="#fbbf24" /></g><path class="rb-mouth" filter="url(#glow)" /></g></svg></div>' +
+    chatbotHTML +
     loginPopupHTML + autoRatingScript + '<script>fee = feeConfig;</script></body></html>');
 });
 
