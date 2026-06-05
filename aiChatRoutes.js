@@ -3,17 +3,18 @@ const router = express.Router();
 const { GoogleGenAI } = require('@google/genai');
 const { StoreSetting, MenuItem } = require('./database');
 
+const { generateContentWithFallback } = require('./aiRouter');
+
 router.post('/api/ai-chat', async (req, res) => {
     try {
         const config = await StoreSetting.findOne({ appId: 'karni_core' });
-        const apiKey = process.env.GEMINI_API_KEY || (config && config.geminiApiKey);
-        const isEnabled = process.env.GEMINI_API_KEY ? true : (config && config.enableAiChatbot);
         
-        if (!isEnabled || !apiKey) {
+        // We will now rely on aiRouter to handle API key checks, but we still respect the enableAiChatbot flag.
+        const isEnabled = process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.DEEPSEEK_API_KEY ? true : (config && config.enableAiChatbot);
+        
+        if (!isEnabled) {
             return res.json({ error: "Chatbot is currently offline." });
         }
-
-        const ai = new GoogleGenAI({ apiKey: apiKey });
         
         // Fetch Menu
         const menuItems = await MenuItem.find();
@@ -66,16 +67,9 @@ Checkout Rules:
 - Before setting "triggerCheckout" to true, you MUST ask the user for their Name, WhatsApp Number, and Order Type (Dine-in Table Number OR Delivery Address).
 - Once they provide these details, say "Perfect, I am placing your order!" and set "triggerCheckout": true.`;
 
-        const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
-            contents: req.body.messages,
-            config: {
-                systemInstruction: systemInstruction,
-                responseMimeType: "application/json",
-            }
-        });
+        // Multi-LLM Call (JSON format = true)
+        let responseText = await generateContentWithFallback(req.body.messages, systemInstruction, true, config);
 
-        let responseText = response.text || "";
         responseText = responseText.replace(/```json/g, '').replace(/```/g, '').trim();
         res.json(JSON.parse(responseText));
     } catch (e) {
@@ -89,10 +83,10 @@ const isAdminApi = (req, res, next) => { if (req.session.isCafeAdmin) next(); el
 router.post('/admin/ai-strategy', isAdminApi, async (req, res) => {
     try {
         const config = await StoreSetting.findOne({ appId: 'karni_core' });
-        const apiKey = process.env.GEMINI_API_KEY || (config && config.geminiApiKey);
-        if (!apiKey) return res.status(400).json({ error: "Gemini API Key missing!" });
+        
+        const isEnabled = process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.DEEPSEEK_API_KEY || (config && config.geminiApiKey);
+        if (!isEnabled) return res.status(400).json({ error: "No AI API Keys configured!" });
 
-        const ai = new GoogleGenAI({ apiKey: apiKey });
         const { contextType, data } = req.body;
         
         let prompt = "";
@@ -104,12 +98,10 @@ router.post('/admin/ai-strategy', isAdminApi, async (req, res) => {
             prompt = `You are a creative Marketing AI. Write 3 catchy SMS/WhatsApp promotional messages in Hinglish (Hindi + English) using these active promos/menu context. Add emojis. Data: ${JSON.stringify(data)}`;
         }
 
-        const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
-            contents: prompt,
-        });
+        // Generate response using fallback logic (JSON=false)
+        const responseText = await generateContentWithFallback(prompt, null, false, config);
 
-        res.json({ insights: response.text });
+        res.json({ insights: responseText });
     } catch (e) {
         console.error("AI Strategy Error:", e);
         res.status(500).json({ error: e.message });
