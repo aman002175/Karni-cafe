@@ -2,7 +2,7 @@ require('dotenv').config(); // ✅ FIX: Must be loaded BEFORE any other require 
 
 const express = require('express');
 const session = require('express-session');
-const MongoStore = require('connect-mongo');
+const MongoStore = require('connect-mongo').default || require('connect-mongo');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { csrfMiddleware } = require('./security');
