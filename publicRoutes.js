@@ -491,7 +491,9 @@ router.get('/', checkActive, async (req, res) => {
             
             // Item details badges (Rating + Recent popularity count)
             let avgRating = i.ratingCount > 0 ? (i.ratingSum / i.ratingCount).toFixed(1) : null;
-            let ratingBadge = avgRating ? `<span style="color:#f1c40f; font-size:0.85rem;"><i class="fa-solid fa-star"></i> ${avgRating}</span>` : '';
+            let ratingBadge = avgRating 
+                ? `<span style="color:#f59e0b; font-size:0.85rem; font-weight:bold;"><i class="fa-solid fa-star"></i> ${avgRating} <span style="color:#9ca3af; font-size:0.75rem; font-weight:normal;">(${i.ratingCount})</span></span>` 
+                : `<span style="color:#d1d5db; font-size:0.8rem;"><i class="fa-regular fa-star"></i> New</span>`;
             let recentCount = itemPopularity[i.name] || 0;
             let popularityBadge = recentCount >= 2 ? `<span style="font-size: 0.75rem; color: #ff4d4d; font-weight: bold;"><i class="fa-solid fa-fire"></i> ${recentCount} sold</span>` : '';
             
