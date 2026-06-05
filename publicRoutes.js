@@ -173,6 +173,8 @@ function safeSubmit() {
         let phIn = document.getElementById('phIn');
         if(!nameIn || !nameIn.value.trim()) { alert("Please enter your Full Name."); return; }
         if(!phIn || !phIn.value.trim() || phIn.value.trim().length !== 10) { alert("Please enter a valid 10-digit WhatsApp No."); return; }
+        let locIn = document.getElementById('locIn');
+        if(!locIn || !locIn.value.trim()) { alert("Please enter Table Number or Delivery Address."); return; }
         if(Object.keys(cart).length === 0) { alert("Cart is empty!"); return; } 
         document.getElementById('cData').value = JSON.stringify(cart); 
         document.getElementById('redeemCoinsIn').value = coinsRedeemed;
@@ -1205,6 +1207,12 @@ router.post('/api/cancel', async (req, res) => {
 router.post('/submit-order', async (req, res) => {
     if (!req.body.name || req.body.name.trim() === '' || !req.body.phone || req.body.phone.trim().length !== 10) {
         return res.send('<script>alert("Invalid details provided. Please fill out all fields correctly."); window.location="/";</script>');
+    }
+    if (!req.body.loc || req.body.loc.trim() === '') {
+        return res.send('<script>alert("Table Number or Location is required!"); window.location="/";</script>');
+    }
+    if (!req.body.cart || req.body.cart === '{}') {
+        return res.send('<script>alert("Cart is empty!"); window.location="/";</script>');
     }
     const existing = await Customer.findOne({phone: req.body.phone});
     if(existing && existing.isBlocked && existing.blockUntil > new Date()) return res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"); body{background:#f9fafb; color:#111827; font-family:"Poppins", sans-serif; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; padding:20px; box-sizing:border-box;} .card{background:#ffffff; padding:40px; border-radius:12px; border:1px solid #e5e7eb; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05); text-align:center; max-width:450px; width:100%;} h2{margin-top:0; color:#ef4444;} p{color:#4b5563; line-height:1.5; margin-bottom:25px;} .btn{background:#4f46e5; color:#fff; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:600; display:inline-block; transition:0.2s;} .btn:hover{background:#3730a3;}</style></head><body><div class="card"><h2>🚫 Account Blocked</h2><p>Your account has been temporarily blocked due to excessive cancellations.</p><a href="/" class="btn">Back to Menu</a></div></body></html>');
