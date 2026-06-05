@@ -60,10 +60,12 @@ Rules for cartUpdates:
             }
         });
 
-        res.json(JSON.parse(response.text));
+        let responseText = response.text || "";
+        responseText = responseText.replace(/```json/g, '').replace(/```/g, '').trim();
+        res.json(JSON.parse(responseText));
     } catch (e) {
         console.error("AI Chat Error:", e);
-        res.status(500).json({ error: "Slight network issue, please try again!" });
+        res.status(500).json({ error: "AI Error: " + (e.message || "Unknown error") });
     }
 });
 
