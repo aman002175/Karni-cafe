@@ -81,8 +81,8 @@ app.use(session({
         collectionName: 'sessions',
         ttl: 30 * 24 * 60 * 60 // 30 days
     }),
-    resave: false,               
-    saveUninitialized: false,        
+    resave: true,               // ✅ Re-save session on each request to keep CSRF token fresh
+    saveUninitialized: true,        // ✅ Required for CSRF: session must be saved on GET so token is available on POST
     cookie: {
         httpOnly: true,             // ✅ FIX: Prevents JS access to session cookie (XSS mitigation)
         secure: process.env.NODE_ENV === 'production', // HTTPS only in production
