@@ -576,7 +576,7 @@ router.get('/', checkActive, async (req, res) => {
     const appVersionBadge = isApp ? `<div style="position:absolute; bottom:20px; left:30px; right:30px; text-align:center; color:#9ca3af; font-size:0.8rem; border-top:1px solid #e5e7eb; padding-top:15px;"><i class="fa-solid fa-mobile-screen"></i> Karni Cafe App v${appCurrentVersion}</div>` : '';
 
     let chatbotHTML = '';
-    if (config.enableAiChatbot) {
+    if (config.enableAiChatbot || process.env.GEMINI_API_KEY) {
         chatbotHTML = `
         <div id="aiChatBtn" onclick="toggleChat()" style="position:fixed; bottom:80px; right:20px; width:60px; height:60px; background:linear-gradient(135deg, #6366f1, #a855f7); border-radius:50%; box-shadow:0 10px 20px rgba(99,102,241,0.4); display:flex; justify-content:center; align-items:center; cursor:pointer; z-index:1000; animation: bounce 2s infinite;">
             <i class="fa-solid fa-robot" style="color:white; font-size:28px;"></i>
