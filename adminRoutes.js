@@ -823,6 +823,21 @@ router.get('/admin/settings', isAdmin, async (req, res) => {
         '  <div style="margin-top:15px;"><form action="/admin/pdf" method="POST"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input type="password" name="key" placeholder="Admin Pass" class="form-input" required><button class="btn-green" style="width:100%;">Download PDF Report 🧾</button></form></div>' +
         '</details>' +
         
+        '<details class="card" style="margin-bottom:15px; border-left:5px solid #8b5cf6;">' +
+        '  <summary style="font-size:1.2rem; font-weight:bold; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center;"><span>📱 App Version Management</span><span style="font-size:0.9rem; color:#888;">▼</span></summary>' +
+        '  <div style="margin-top:15px;">' +
+        '    <p style="color:#4b5563; font-size:0.85rem; margin-bottom:15px;">Jab bhi naya APK banaoge, yahan version number aur download link update karo. Purane app users ko automatically update popup dikhega.</p>' +
+        '    <form action="/admin/app-version" method="POST"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'">' +
+        '    <input type="password" name="adminKey" placeholder="Current Admin Password (Required)" class="form-input" required>' +
+        '    <label style="color:#4b5563; font-size:0.9rem;">Latest App Version</label>' +
+        '    <input name="appVersion" value="'+(c.appLatestVersion || '1.0')+'" class="form-input" placeholder="e.g. 1.1">' +
+        '    <label style="color:#4b5563; font-size:0.9rem;">APK Download URL (Google Drive / GitHub link)</label>' +
+        '    <input name="appUrl" value="'+(c.appDownloadUrl || '')+'" class="form-input" placeholder="https://drive.google.com/...">' +
+        '    <button class="btn" style="background:#8b5cf6; color:#fff;">Save App Version</button>' +
+        '    </form>' +
+        '  </div>' +
+        '</details>' +
+
         '<details class="card" style="margin-bottom:15px; border-left:5px solid #e74c3c;">' +
         '  <summary style="font-size:1.2rem; font-weight:bold; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center;"><span>💀 Danger Zone Control</span><span style="font-size:0.9rem; color:#888;">▼</span></summary>' +
         '  <div style="margin-top:15px;"><form action="/admin/wipe" method="POST" onsubmit="return confirm(\'🚨 WARNING 1: Do you want to delete all reports?\') && confirm(\'💀 WARNING 2: THIS IS PERMANENT. Are you 100% sure?\');"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input type="password" name="key" placeholder="Admin Pass to Wipe" class="form-input" required><button class="btn-red" style="width:100%;">WIPE ALL RESOLVED DATA FOREVER</button></form></div>' +
@@ -833,6 +848,20 @@ router.get('/admin/settings', isAdmin, async (req, res) => {
     'details[open] summary span:last-child { transform: rotate(180deg); }' +
     'details summary span:last-child { transition: transform 0.2s ease; }' +
     '</style></body></html>');
+});
+
+// 📱 App Version Update Handler
+router.post('/admin/app-version', isAdmin, async (req, res) => {
+    const admin = await Admin.findOne();
+    const isValid = verifyPassword(req.body.adminKey, admin.password);
+    if (!isValid && req.body.adminKey !== admin.password) {
+        return res.send('<script>alert("Wrong Admin Password!"); window.location="/admin/settings";</script>');
+    }
+    await StoreSetting.findOneAndUpdate({appId:'karni_core'}, {
+        appLatestVersion: req.body.appVersion || '1.0',
+        appDownloadUrl: req.body.appUrl || ''
+    });
+    res.send('<script>alert("✅ App Version Updated Successfully!"); window.location="/admin/settings";</script>');
 });
 
 router.post('/admin/activate-strategy', isAdmin, async (req, res) => {
