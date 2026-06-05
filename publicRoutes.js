@@ -1459,7 +1459,9 @@ router.post('/submit-order', async (req, res) => {
         let actualBaseTotal = 0;
         const allMenu = await MenuItem.find(); // Fetch all menu items for verification
         const menuMap = new Map();
-        allMenu.forEach(i => menuMap.set(i.name, i));
+        allMenu.forEach(i => {
+            if (i.name) menuMap.set(i.name.trim().toLowerCase(), i);
+        });
 
         for (let k in cartData) {
             let item = cartData[k];
@@ -1467,13 +1469,15 @@ router.post('/submit-order', async (req, res) => {
                  return res.status(400).send("Invalid item or negative quantity detected!");
             }
             
-            // Extract base name to handle "Item (S)", "Item (M)" format
+            // Extract base name to handle "Item (S)", "Item (M)", "Item (L)" format
             let itemName = item.name;
             let size = 'Regular';
             if (itemName.endsWith(' (S)')) { size = 'Small'; itemName = itemName.replace(' (S)', ''); }
             else if (itemName.endsWith(' (M)')) { size = 'Medium'; itemName = itemName.replace(' (M)', ''); }
+            else if (itemName.endsWith(' (L)')) { size = 'Large'; itemName = itemName.replace(' (L)', ''); }
             
-            const dbItem = menuMap.get(itemName);
+            let lookupName = itemName.trim().toLowerCase();
+            const dbItem = menuMap.get(lookupName);
             if (!dbItem) {
                 return res.status(400).send(`Item not found in menu: ${itemName}`);
             }
