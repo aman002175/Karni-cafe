@@ -52,10 +52,32 @@ async function callGroq(messages, systemInstruction, apiKey, isJsonFormat) {
     return data.choices[0].message.content;
 }
 
+async function callKimi(messages, systemInstruction, apiKey, isJsonFormat) {
+    const url = "https://api.moonshot.cn/v1/chat/completions";
+    const body = {
+        model: "moonshot-v1-8k",
+        messages: convertToOpenAI(systemInstruction, messages)
+    };
+    if (isJsonFormat) body.response_format = { type: "json_object" };
+
+    const res = await fetch(url, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${apiKey}`
+        },
+        body: JSON.stringify(body)
+    });
+    
+    if (!res.ok) throw new Error(`Kimi API Error: ${res.status} ${await res.text()}`);
+    const data = await res.json();
+    return data.choices[0].message.content;
+}
+
 async function callOpenRouter(messages, systemInstruction, apiKey, isJsonFormat) {
     const url = "https://openrouter.ai/api/v1/chat/completions";
     const body = {
-        model: "moonshotai/moonshot-v1-8k", // Kimi model on OpenRouter
+        model: process.env.OPENROUTER_MODEL || "deepseek/deepseek-chat", // Default to DeepSeek via OpenRouter
         messages: convertToOpenAI(systemInstruction, messages)
     };
     if (isJsonFormat) body.response_format = { type: "json_object" };
@@ -65,7 +87,7 @@ async function callOpenRouter(messages, systemInstruction, apiKey, isJsonFormat)
         headers: {
             "Content-Type": "application/json",
             "Authorization": `Bearer ${apiKey}`,
-            "HTTP-Referer": "https://karni-cafe.onrender.com", // Required by OpenRouter
+            "HTTP-Referer": "https://karni-cafe.onrender.com", 
             "X-Title": "Karni Cafe AI"
         },
         body: JSON.stringify(body)
@@ -94,13 +116,15 @@ async function generateContentWithFallback(messages, systemInstruction, isJsonFo
     const keys = {
         groq: process.env.GROQ_API_KEY,
         gemini: process.env.GEMINI_API_KEY || (dbConfig && dbConfig.geminiApiKey),
+        kimi: process.env.KIMI_API_KEY,
         openrouter: process.env.OPENROUTER_API_KEY
     };
 
     const providers = [
         { name: 'Groq', key: keys.groq, fn: callGroq },
         { name: 'Gemini', key: keys.gemini, fn: callGemini },
-        { name: 'OpenRouter (Kimi)', key: keys.openrouter, fn: callOpenRouter }
+        { name: 'Kimi (Moonshot)', key: keys.kimi, fn: callKimi },
+        { name: 'OpenRouter', key: keys.openrouter, fn: callOpenRouter }
     ];
 
     let lastError = null;

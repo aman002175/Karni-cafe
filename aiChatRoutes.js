@@ -10,7 +10,7 @@ router.post('/api/ai-chat', async (req, res) => {
         const config = await StoreSetting.findOne({ appId: 'karni_core' });
         
         // We will now rely on aiRouter to handle API key checks, but we still respect the enableAiChatbot flag.
-        const isEnabled = process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.OPENROUTER_API_KEY ? true : (config && config.enableAiChatbot);
+        const isEnabled = process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.KIMI_API_KEY || process.env.OPENROUTER_API_KEY ? true : (config && config.enableAiChatbot);
         
         if (!isEnabled) {
             return res.json({ error: "Chatbot is currently offline." });
@@ -84,7 +84,7 @@ router.post('/admin/ai-strategy', isAdminApi, async (req, res) => {
     try {
         const config = await StoreSetting.findOne({ appId: 'karni_core' });
         
-        const isEnabled = process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.OPENROUTER_API_KEY || (config && config.geminiApiKey);
+        const isEnabled = process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.KIMI_API_KEY || process.env.OPENROUTER_API_KEY || (config && config.geminiApiKey);
         if (!isEnabled) return res.status(400).json({ error: "No AI API Keys configured!" });
 
         const { contextType, data } = req.body;
