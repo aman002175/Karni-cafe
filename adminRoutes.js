@@ -112,11 +112,13 @@ router.post('/admin/push/:id', isAdmin, async (req, res) => {
     if (!o) return res.redirect('/admin/orders');
     
     // Check if all items are packaged (strip size suffix like '(S)' from order item names)
+    const packagedItemsDb = await MenuItem.find({ isPackaged: true }).select('name');
+    const packagedNames = packagedItemsDb.map(i => (i.name || '').trim().toLowerCase());
+
     let allPackaged = true;
     for (const item of o.items) {
-        const baseName = (item.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
-        const menuItem = await MenuItem.findOne({ name: { $regex: new RegExp("^" + baseName + "$", "i") } });
-        if (!menuItem || !menuItem.isPackaged) {
+        const baseName = (item.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase();
+        if (!packagedNames.includes(baseName)) {
             allPackaged = false;
             break;
         }
