@@ -106,7 +106,7 @@ app.use(session({
 
 // 🛡️ SECURITY SHIELD 3: CSRF Protection
 // Exempt fire-and-forget endpoints that cannot carry a CSRF token
-const csrfExemptPaths = ['/api/log-error', '/api/delivery/location'];
+const csrfExemptPaths = ['/api/log-error', '/api/delivery/location', '/api/app-version'];
 app.use((req, res, next) => {
     if (csrfExemptPaths.includes(req.path)) return next();
     return csrfMiddleware(req, res, next);
@@ -169,6 +169,20 @@ app.get('/auth/google', (req, res, next) => {
     console.log("===================");
     next();
 }, passport.authenticate('google', { scope: ['profile', 'email'] }));
+
+// 📱 APP VERSION API - for in-app update system
+const { StoreSetting } = require('./database');
+app.get('/api/app-version', async (req, res) => {
+    try {
+        const config = await StoreSetting.findOne() || {};
+        res.json({
+            latestVersion: config.appLatestVersion || '1.0',
+            downloadUrl: config.appDownloadUrl || ''
+        });
+    } catch (e) {
+        res.json({ latestVersion: '1.0', downloadUrl: '' });
+    }
+});
 
 const publicRoutes = require('./publicRoutes');
 const adminRoutes = require('./adminRoutes');

@@ -104,7 +104,9 @@ const StoreSetting = mongoose.model('StoreSetting', new mongoose.Schema({
     aiPromoFreeItem: { type: String, default: '' },
     aiPromoDiscountAmt: { type: Number, default: 0 },
     aiPromoUsageLimit: { type: Number, default: 0 },
-    aiPromoUsageCount: { type: Number, default: 0 }
+    aiPromoUsageCount: { type: Number, default: 0 },
+    appLatestVersion: { type: String, default: '1.0' },
+    appDownloadUrl: { type: String, default: '' }
 }));
 
 const Customer = mongoose.model('Customer', new mongoose.Schema({

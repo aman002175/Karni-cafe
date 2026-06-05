@@ -382,6 +382,12 @@ router.get('/', checkActive, async (req, res) => {
     const topCustomers = await Customer.find({ totalOrders: { $gt: 0 } }).sort({ totalOrders: -1 }).limit(5);
     const promoCustomers = await Customer.find({ specialPromoCode: { $ne: "" } }).sort({ totalOrders: -1 }).limit(5);
 
+    // 📱 Detect if request is from the Karni Cafe App
+    const ua = req.headers['user-agent'] || '';
+    const appMatch = ua.match(/KarniCafeApp\/([\d.]+)/);
+    const isApp = !!appMatch;
+    const appCurrentVersion = appMatch ? appMatch[1] : '0';
+
     let marqueeTexts = [];
     topCustomers.forEach(c => {
         marqueeTexts.push(`⭐ ${c.name || 'User'} is a Top Foodie with ${c.totalOrders} orders!`);
@@ -398,6 +404,44 @@ router.get('/', checkActive, async (req, res) => {
     let marqueeHTML = '';
     if (marqueeTexts.length > 0) {
         marqueeHTML = `<div id="topMarquee" style="position:fixed; top:60px; left:0; width:100%; background:#111827; color:#f59e0b; padding:8px 0; font-size:0.95rem; font-weight:600; z-index:999;"><marquee behavior="scroll" direction="left" scrollamount="6">${marqueeTexts.join('&nbsp;&nbsp;&nbsp;&nbsp;⭐&nbsp;&nbsp;&nbsp;&nbsp;')}</marquee></div>`;
+    }
+
+    // 📱 App Update Check Script (only injected when accessed from app)
+    let appUpdateScript = '';
+    if (isApp) {
+        appUpdateScript = `
+        <div id="appUpdatePopup" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:10000; justify-content:center; align-items:center;">
+            <div class="card" style="background:#fff; max-width:350px; width:90%; text-align:center; box-sizing:border-box;">
+                <div style="font-size:3rem; margin-bottom:10px;">🚀</div>
+                <h2 style="margin:10px 0; color:#111827; font-family:'Bebas Neue'; letter-spacing:1px; font-size:1.8rem;">New Update Available!</h2>
+                <p style="color:#4b5563; font-size:0.95rem; margin-bottom:5px;">Current: v${appCurrentVersion}</p>
+                <p style="color:#10b981; font-size:1.1rem; font-weight:700; margin-bottom:20px;" id="appNewVer"></p>
+                <a id="appDownloadBtn" href="#" class="btn-primary" style="display:block; width:100%; box-sizing:border-box; text-decoration:none; padding:14px; font-size:1.1rem;">⬇️ Download Update</a>
+                <div onclick="document.getElementById('appUpdatePopup').style.display='none';" style="margin-top:15px; color:#6b7280; cursor:pointer; font-weight:600;">Later</div>
+            </div>
+        </div>
+        <script>
+        (function(){
+            var cv = '${appCurrentVersion}';
+            fetch('/api/app-version').then(r=>r.json()).then(d=>{
+                if(d.latestVersion && d.latestVersion !== cv && d.downloadUrl) {
+                    var sv = d.latestVersion.split('.').map(Number);
+                    var cv2 = cv.split('.').map(Number);
+                    var isNewer = false;
+                    for(var i=0;i<Math.max(sv.length,cv2.length);i++){
+                        var s=sv[i]||0, c=cv2[i]||0;
+                        if(s>c){isNewer=true;break;}
+                        if(s<c){break;}
+                    }
+                    if(isNewer){
+                        document.getElementById('appNewVer').innerText='Latest: v'+d.latestVersion;
+                        document.getElementById('appDownloadBtn').href=d.downloadUrl;
+                        document.getElementById('appUpdatePopup').style.display='flex';
+                    }
+                }
+            }).catch(function(){});
+        })();
+        </script>`;
     }
 
     let loginPopupHTML = '';
@@ -516,10 +560,12 @@ router.get('/', checkActive, async (req, res) => {
             </script>`;
         }
     }
+    // Build app version badge for sidebar (only shown in app)
+    const appVersionBadge = isApp ? `<div style="position:absolute; bottom:20px; left:30px; right:30px; text-align:center; color:#9ca3af; font-size:0.8rem; border-top:1px solid #e5e7eb; padding-top:15px;"><i class="fa-solid fa-mobile-screen"></i> Karni Cafe App v${appCurrentVersion}</div>` : '';
 
-    res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0">' + headStyles + osScript + '<script>let feeConfig = ' + (config.deliveryCharge || 0) + '; window.savedUserAddress = "' + userAddress + '"; window.coinRedeemThreshold = ' + (config.coinRedeemThreshold || 100) + '; window.coinMinOrderValue = ' + (config.coinMinOrderValue || 100) + '; window._csrf = "' + req.csrfToken() + '";</script>' + masterLogicScript + '</head><body>' + marqueeHTML +
+    res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0">' + headStyles + osScript + '<script>let feeConfig = ' + (config.deliveryCharge || 0) + '; window.savedUserAddress = "' + userAddress + '"; window.coinRedeemThreshold = ' + (config.coinRedeemThreshold || 100) + '; window.coinMinOrderValue = ' + (config.coinMinOrderValue || 100) + '; window._csrf = "' + req.csrfToken() + '";</script>' + masterLogicScript + '</head><body>' + marqueeHTML + appUpdateScript +
     '<div class="nav-bar"><div onclick="document.getElementById(\'sideMenu\').classList.toggle(\'active\')" style="color:#111827; font-size:24px; cursor:pointer;"><i class="fa-solid fa-bars"></i></div><b style="color:#4f46e5; font-size:1.8rem; font-family:\'Bebas Neue\';">KARNI CAFE</b>' + navHeaderIcons + '</div>' +
-    '<div id="sideMenu" class="side-menu"><div onclick="document.getElementById(\'sideMenu\').classList.remove(\'active\')" style="color:#111827; font-size:30px; cursor:pointer; margin-bottom:30px; text-align:right;">×</div><a href="/"><i class="fa-solid fa-house"></i> Home</a>' + accountSidebarLink + '<a href="javascript:void(0)" onclick="document.getElementById(\'menuModal\').style.display=\'block\'"><i class="fa-solid fa-book-open"></i> Menu Card</a><a href="javascript:void(0)" onclick="document.getElementById(\'trackModal\').style.display=\'flex\'"><i class="fa-solid fa-location-dot"></i> Track Order</a><a href="javascript:void(0)" onclick="document.getElementById(\'hallModal\').style.display=\'flex\'"><i class="fa-solid fa-champagne-glasses"></i> Party Hall</a><a href="#footer"><i class="fa-solid fa-phone"></i> Contact Us</a></div>' +
+    '<div id="sideMenu" class="side-menu"><div onclick="document.getElementById(\'sideMenu\').classList.remove(\'active\')" style="color:#111827; font-size:30px; cursor:pointer; margin-bottom:30px; text-align:right;">×</div><a href="/"><i class="fa-solid fa-house"></i> Home</a>' + accountSidebarLink + '<a href="javascript:void(0)" onclick="document.getElementById(\'menuModal\').style.display=\'block\'"><i class="fa-solid fa-book-open"></i> Menu Card</a><a href="javascript:void(0)" onclick="document.getElementById(\'trackModal\').style.display=\'flex\'"><i class="fa-solid fa-location-dot"></i> Track Order</a><a href="javascript:void(0)" onclick="document.getElementById(\'hallModal\').style.display=\'flex\'"><i class="fa-solid fa-champagne-glasses"></i> Party Hall</a><a href="#footer"><i class="fa-solid fa-phone"></i> Contact Us</a>' + appVersionBadge + '</div>' +
     '<div class="hero"><h1 style="font-family:\'Bebas Neue\'; font-size:4.2rem; color:#111827; letter-spacing:1px; margin:0;">KARNI CAFE</h1><p style="color:#4b5563; font-size:1.2rem; margin:5px 0 0 0; font-weight:500;">Deliciously Yours <span style="color:#ef4444;">❤️</span></p></div>' +
     bannerHTML +
     catRibbonHTML + '<div style="padding-bottom:100px;">' + menuHTML + '</div>' +
