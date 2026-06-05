@@ -16,7 +16,7 @@ const ADMIN_AUTH = process.env.SECRET_ADMIN_AUTH || '/admin/login';
 const isAdmin = (req, res, next) => { if (req.session.isCafeAdmin) next(); else res.redirect(ADMIN_URL); };
 
 const head = '<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"><style>@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"); body { background:#f9fafb; color:#111827; font-family:"Poppins", sans-serif; margin:0; padding-bottom:50px; } .nav-bar { background:#ffffff; height:60px; display:flex; justify-content:space-between; align-items:center; padding:0 20px; border-bottom:1px solid #e5e7eb; position:sticky; top:0; z-index:100; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); } .side-menu { position:fixed; top:0; left:-100%; width:260px; height:100%; background:#ffffff; z-index:200; transition:0.3s; padding:60px 20px; box-sizing:border-box; border-right:1px solid #e5e7eb; overflow-y:auto; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); } .side-menu.active { left:0; } .side-menu a { display:flex; align-items:center; gap:10px; color:#374151; text-decoration:none; margin-bottom:20px; font-weight:600; font-size:1rem; transition:0.2s; } .side-menu a:hover { color:#4f46e5; } .card { background:#ffffff; padding:20px; border-radius:12px; margin:15px; border:1px solid #e5e7eb; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px 0 rgba(0, 0, 0, 0.03); } .form-input { width:100%; padding:12px; margin-bottom:10px; border-radius:8px; border:1px solid #d1d5db; background:#ffffff; color:#111827; box-sizing:border-box; font-family:inherit; transition:0.2s; } .form-input:focus { border-color:#4f46e5; outline:none; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); } .btn { background:#1f2937; color:#ffffff; border:none; padding:12px; border-radius:8px; font-weight:bold; width:100%; cursor:pointer; font-family:inherit; transition:0.2s; } .btn:hover { background:#111827; } .btn-red { background:#ef4444; color:#ffffff; border:none; padding:10px 14px; border-radius:8px; font-weight:bold; cursor:pointer; font-family:inherit; transition:0.2s; } .btn-red:hover { background:#dc2626; } .btn-green { background:#10b981; color:#ffffff; border:none; padding:10px 14px; border-radius:8px; font-weight:bold; cursor:pointer; font-family:inherit; transition:0.2s; } .btn-green:hover { background:#059669; }</style><script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script><script src="https://unpkg.com/@imgly/background-removal@1.4.5/dist/imgly-background-removal.js"></script><script>window.OneSignalDeferred = window.OneSignalDeferred || []; window.OneSignalDeferred.push(async function(OneSignal) { await OneSignal.init({ appId: "e712d8a9-2801-4d45-807e-02f9d613661f", safari_web_id: "web.onesignal.auto.504512c8-952a-4d80-9d02-48e16e3cc659", notifyButton: { enable: true } }); OneSignal.User.addTag("role", "admin"); }); function promptPush() { window.OneSignalDeferred.push(function(OneSignal) { OneSignal.Notifications.requestPermission(); alert("Admin Notifications ON!"); }); }</script></head><body>';
-const nav = '<div class="nav-bar"><div onclick="document.getElementById(\'sm\').classList.toggle(\'active\')" style="color:#1f2937; font-size:24px; cursor:pointer;"><i class="fa-solid fa-bars"></i></div><b style="color:#4f46e5; font-size:1.5rem; font-family:inherit; font-weight:700;">CAFE CONTROL</b><div><i class="fa-solid fa-bell" style="color:#1f2937; font-size:20px; cursor:pointer;" onclick="promptPush()"></i></div></div><div id="sm" class="side-menu"><div onclick="document.getElementById(\'sm\').classList.remove(\'active\')" style="color:#1f2937; font-size:30px; text-align:right; margin-bottom:20px; cursor:pointer;">×</div><a href="/admin/orders"><i class="fa-solid fa-bell" style="color:#f1c40f;"></i> Live Orders</a><a href="/admin/confirm"><i class="fa-solid fa-check-double" style="color:#10b981;"></i> Confirm Orders</a><a href="/admin/history"><i class="fa-solid fa-clock-rotate-left" style="color:#6b7280;"></i> Order History</a><a href="/admin/categories"><i class="fa-solid fa-folder" style="color:#f1c40f;"></i> Categories</a><a href="/admin/inventory"><i class="fa-solid fa-box" style="color:#d35400;"></i> Manage Stock</a><a href="/admin/marketing"><i class="fa-solid fa-bullhorn" style="color:#e67e22;"></i> Marketing & VIP</a><a href="/admin/halls"><i class="fa-solid fa-champagne-glasses" style="color:#9b59b6;"></i> Hall Approvals</a><a href="/admin/disputes"><i class="fa-solid fa-triangle-exclamation" style="color:#e74c3c;"></i> Disputes</a><a href="/admin/loyalty"><i class="fa-solid fa-coins" style="color:#f1c40f;"></i> Loyalty Rewards</a><a href="/admin/delivery-boys"><i class="fa-solid fa-motorcycle" style="color:#10b981;"></i> Delivery Boys</a><a href="/admin/analytics"><i class="fa-solid fa-chart-line" style="color:#3b82f6;"></i> Analytics</a><a href="/admin/settings"><i class="fa-solid fa-gear" style="color:#6b7280;"></i> Settings</a><a href="/logout"><i class="fa-solid fa-door-open" style="color:#e74c3c;"></i> Logout</a></div>';
+const nav = '<div class="nav-bar"><div onclick="document.getElementById(\'sm\').classList.toggle(\'active\')" style="color:#1f2937; font-size:24px; cursor:pointer;"><i class="fa-solid fa-bars"></i></div><b style="color:#4f46e5; font-size:1.5rem; font-family:inherit; font-weight:700;">CAFE CONTROL</b><div><i class="fa-solid fa-bell" style="color:#1f2937; font-size:20px; cursor:pointer;" onclick="promptPush()"></i></div></div><div id="sm" class="side-menu"><div onclick="document.getElementById(\'sm\').classList.remove(\'active\')" style="color:#1f2937; font-size:30px; text-align:right; margin-bottom:20px; cursor:pointer;">×</div><a href="/admin/orders"><i class="fa-solid fa-bell" style="color:#f1c40f;"></i> Live Orders</a><a href="/admin/confirm"><i class="fa-solid fa-check-double" style="color:#10b981;"></i> Confirm Orders</a><a href="/admin/history"><i class="fa-solid fa-clock-rotate-left" style="color:#6b7280;"></i> Order History</a><a href="/admin/categories"><i class="fa-solid fa-folder" style="color:#f1c40f;"></i> Categories</a><a href="/admin/inventory"><i class="fa-solid fa-box" style="color:#d35400;"></i> Manage Stock</a><a href="/admin/marketing"><i class="fa-solid fa-bullhorn" style="color:#e67e22;"></i> Marketing & VIP</a><a href="/admin/customers"><i class="fa-solid fa-users" style="color:#3b82f6;"></i> Users & Leaderboard</a><a href="/admin/halls"><i class="fa-solid fa-champagne-glasses" style="color:#9b59b6;"></i> Hall Approvals</a><a href="/admin/disputes"><i class="fa-solid fa-triangle-exclamation" style="color:#e74c3c;"></i> Disputes</a><a href="/admin/loyalty"><i class="fa-solid fa-coins" style="color:#f1c40f;"></i> Loyalty Rewards</a><a href="/admin/delivery-boys"><i class="fa-solid fa-motorcycle" style="color:#10b981;"></i> Delivery Boys</a><a href="/admin/analytics"><i class="fa-solid fa-chart-line" style="color:#3b82f6;"></i> Analytics</a><a href="/admin/settings"><i class="fa-solid fa-gear" style="color:#6b7280;"></i> Settings</a><a href="/logout"><i class="fa-solid fa-door-open" style="color:#e74c3c;"></i> Logout</a></div>';
 
 
 router.get(ADMIN_URL, (req, res) => res.send(
@@ -1039,6 +1039,63 @@ router.post('/admin/del-boy', isAdmin, async (req, res) => {
     if(!a) return res.send('<script>alert("Wrong Admin Password!"); window.location="/admin/delivery-boys";</script>');
     await DeliveryBoy.findByIdAndDelete(req.body.id);
     res.redirect('/admin/delivery-boys');
+});
+
+router.get('/admin/customers', isAdmin, async (req, res) => {
+    const totalUsers = await Customer.countDocuments();
+    const customers = await Customer.find({ totalOrders: { $gt: 0 } }).sort({ totalOrders: -1 }).limit(100);
+
+    let html = `
+    <div style="padding:20px; max-width:800px; margin:0 auto;">
+        <h2 style="font-family:'Bebas Neue'; font-size:2rem; color:#111827;"><i class="fa-solid fa-users"></i> Users & Leaderboard</h2>
+        <div class="card" style="border-left:5px solid #4f46e5; margin-bottom:20px; background:#f9fafb;">
+            <h3 style="margin:0; color:#4f46e5; font-size:1.5rem;">Total Registered Users: ${totalUsers}</h3>
+        </div>
+    `;
+
+    customers.forEach((c, index) => {
+        let rankBadge = '';
+        if (index === 0) rankBadge = '🥇';
+        else if (index === 1) rankBadge = '🥈';
+        else if (index === 2) rankBadge = '🥉';
+        else rankBadge = `#${index + 1}`;
+
+        html += `
+        <div class="card" style="margin-bottom:15px; display:flex; flex-direction:column; gap:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                    <h3 style="margin:0; color:#111827;">${rankBadge} ${c.name || 'Unknown User'}</h3>
+                    <p style="margin:2px 0; color:#6b7280; font-size:0.9rem;">${c.phone} | <span style="color:#f59e0b; font-weight:bold;">${c.coins} Coins</span></p>
+                </div>
+                <div style="text-align:right;">
+                    <b style="font-size:1.5rem; color:#10b981;">${c.totalOrders}</b><br>
+                    <span style="font-size:0.8rem; color:#6b7280;">Orders</span>
+                </div>
+            </div>
+            
+            <div style="background:#f3f4f6; padding:10px; border-radius:8px; border:1px solid #e5e7eb;">
+                <p style="margin:0 0 10px 0; font-size:0.85rem; color:#374151;"><b>Current Promo:</b> ${c.specialPromoCode ? c.specialPromoCode + ' (' + c.specialPromoDesc + ')' : '<i>None</i>'}</p>
+                <form action="/admin/grant-promo" method="POST" style="display:flex; gap:10px; margin:0; flex-wrap:wrap;">
+                    <input type="hidden" name="_csrf" value="${req.csrfToken()}">
+                    <input type="hidden" name="id" value="${c._id}">
+                    <input type="text" name="promoCode" placeholder="Promo Code (e.g. VIP50)" class="form-input" style="flex:1; margin:0; min-width:120px;" value="${c.specialPromoCode || ''}" required>
+                    <input type="text" name="promoDesc" placeholder="Description (e.g. ₹50 Off)" class="form-input" style="flex:2; margin:0; min-width:150px;" value="${c.specialPromoDesc || ''}" required>
+                    <button type="submit" class="btn-primary" style="flex:1; min-width:100px;">Assign Promo</button>
+                </form>
+            </div>
+        </div>`;
+    });
+
+    html += '</div>';
+    res.send(head + nav + html + '</body></html>');
+});
+
+router.post('/admin/grant-promo', isAdmin, async (req, res) => {
+    await Customer.findByIdAndUpdate(req.body.id, {
+        specialPromoCode: req.body.promoCode.toUpperCase().trim(),
+        specialPromoDesc: req.body.promoDesc.trim()
+    });
+    res.redirect('/admin/customers');
 });
 
 router.get('/logout', (req, res) => { req.session.destroy(); res.redirect('/'); });

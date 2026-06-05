@@ -377,6 +377,48 @@ router.get('/', checkActive, async (req, res) => {
         bannerHTML = `<div style="overflow-x: auto; white-space: nowrap; padding: 5px 0; scrollbar-width: none; -ms-overflow-style: none;">${slides}</div>`;
     }
 
+    const topCustomers = await Customer.find({ totalOrders: { $gt: 0 } }).sort({ totalOrders: -1 }).limit(5);
+    const promoCustomers = await Customer.find({ specialPromoCode: { $ne: "" } }).sort({ totalOrders: -1 }).limit(5);
+
+    let marqueeTexts = [];
+    topCustomers.forEach(c => {
+        marqueeTexts.push(`⭐ ${c.name || 'User'} is a Top Foodie with ${c.totalOrders} orders!`);
+    });
+    promoCustomers.forEach(c => {
+        marqueeTexts.push(`🎉 ${c.name || 'User'} received a VIP Promo: ${c.specialPromoDesc}!`);
+    });
+
+    let marqueeHTML = '';
+    if (marqueeTexts.length > 0) {
+        marqueeHTML = `<div style="background:#111827; color:#f59e0b; padding:8px 0; font-size:0.95rem; font-weight:600;"><marquee behavior="scroll" direction="left" scrollamount="6">${marqueeTexts.join('&nbsp;&nbsp;&nbsp;&nbsp;⭐&nbsp;&nbsp;&nbsp;&nbsp;')}</marquee></div>`;
+    }
+
+    let loginPopupHTML = '';
+    if (!req.user) {
+        loginPopupHTML = `
+        <div id="loginPromoPopup" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:9999; display:flex; justify-content:center; align-items:center; opacity:0; pointer-events:none; transition:opacity 0.4s;">
+            <div class="card" style="background:#fff; max-width:350px; width:90%; text-align:center; transform:translateY(30px); transition:transform 0.4s; position:relative; pointer-events:auto;">
+                <div onclick="document.getElementById('loginPromoPopup').style.opacity='0'; setTimeout(()=>document.getElementById('loginPromoPopup').style.display='none',400);" style="position:absolute; top:10px; right:15px; font-size:1.8rem; color:#9ca3af; cursor:pointer;">&times;</div>
+                <div style="font-size:3rem; margin-top:-40px; background:#fff; border-radius:50%; width:80px; height:80px; line-height:80px; margin-left:auto; margin-right:auto; box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);">🎁</div>
+                <h2 style="margin:10px 0; color:#111827; font-family:'Bebas Neue'; letter-spacing:1px; font-size:2rem;">Join VIP Club!</h2>
+                <p style="color:#4b5563; font-size:0.95rem; line-height:1.5; margin-bottom:15px;">Create an account to unlock exclusive benefits:</p>
+                <ul style="text-align:left; color:#374151; font-size:0.9rem; margin-bottom:25px; padding-left:20px; line-height:1.8;">
+                    <li>🪙 <b>Earn Karni Coins</b> on every order</li>
+                    <li>🎟️ Receive <b>Special Promos</b></li>
+                    <li>📍 <b>Live Track</b> your food</li>
+                </ul>
+                <a href="/account" class="btn-primary" style="display:block; text-decoration:none; padding:14px; font-size:1.1rem;">Login / Register Now</a>
+            </div>
+        </div>
+        <script>
+            setTimeout(() => {
+                const pop = document.getElementById('loginPromoPopup');
+                if (pop) { pop.style.opacity = '1'; pop.querySelector('.card').style.transform = 'translateY(0)'; pop.style.pointerEvents = 'auto'; }
+            }, 2000);
+        </script>
+        `;
+    }
+
     let catRibbonHTML = '<div class="cat-slider">' + categories.map(c => '<a href="#sec-'+c.name.replace(/\s/g,'')+'" class="cat-pill">'+c.name+'</a>').join('') + '</div>';
     let slotOptions = config.partySlots.split(',').map(s => '<option value="'+s.trim()+'">'+s.trim()+'</option>').join('');
 
@@ -445,7 +487,7 @@ router.get('/', checkActive, async (req, res) => {
         </div>`;
     }
 
-    res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0">' + headStyles + osScript + '<script>let feeConfig = ' + (config.deliveryCharge || 0) + '; window.savedUserAddress = "' + userAddress + '"; window.coinRedeemThreshold = ' + (config.coinRedeemThreshold || 100) + '; window.coinMinOrderValue = ' + (config.coinMinOrderValue || 100) + '; window._csrf = "' + req.csrfToken() + '";</script>' + masterLogicScript + '</head><body>' +
+    res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0">' + headStyles + osScript + '<script>let feeConfig = ' + (config.deliveryCharge || 0) + '; window.savedUserAddress = "' + userAddress + '"; window.coinRedeemThreshold = ' + (config.coinRedeemThreshold || 100) + '; window.coinMinOrderValue = ' + (config.coinMinOrderValue || 100) + '; window._csrf = "' + req.csrfToken() + '";</script>' + masterLogicScript + '</head><body>' + marqueeHTML +
     '<div class="nav-bar"><div onclick="document.getElementById(\'sideMenu\').classList.toggle(\'active\')" style="color:#111827; font-size:24px; cursor:pointer;"><i class="fa-solid fa-bars"></i></div><b style="color:#4f46e5; font-size:1.8rem; font-family:\'Bebas Neue\';">KARNI CAFE</b>' + navHeaderIcons + '</div>' +
     '<div id="sideMenu" class="side-menu"><div onclick="document.getElementById(\'sideMenu\').classList.remove(\'active\')" style="color:#111827; font-size:30px; cursor:pointer; margin-bottom:30px; text-align:right;">×</div><a href="/"><i class="fa-solid fa-house"></i> Home</a>' + accountSidebarLink + '<a href="javascript:void(0)" onclick="document.getElementById(\'menuModal\').style.display=\'block\'"><i class="fa-solid fa-book-open"></i> Menu Card</a><a href="javascript:void(0)" onclick="document.getElementById(\'trackModal\').style.display=\'flex\'"><i class="fa-solid fa-location-dot"></i> Track Order</a><a href="javascript:void(0)" onclick="document.getElementById(\'hallModal\').style.display=\'flex\'"><i class="fa-solid fa-champagne-glasses"></i> Party Hall</a><a href="#footer"><i class="fa-solid fa-phone"></i> Contact Us</a></div>' +
     '<div class="hero"><h1 style="font-family:\'Bebas Neue\'; font-size:4.2rem; color:#111827; letter-spacing:1px; margin:0;">KARNI CAFE</h1><p style="color:#4b5563; font-size:1.2rem; margin:5px 0 0 0; font-weight:500;">Deliciously Yours <span style="color:#ef4444;">❤️</span></p></div>' +
@@ -460,7 +502,7 @@ router.get('/', checkActive, async (req, res) => {
     '<div style="background:#f3f4f6; padding:15px; border-radius:8px; border:1px solid #e5e7eb; margin-bottom:12px;"><label style="font-size:0.8rem; color:#4b5563; margin-bottom:5px; display:block; font-weight:600;">Have a Promo/VIP Code?</label><div style="display:flex; gap:10px;"><input id="cpnCode" placeholder="Enter Code" class="form-input" style="margin:0;"><button type="button" onclick="applyCoupon()" class="btn-green" style="width:auto; padding:0 20px;">APPLY</button></div><p id="cpnMsg" style="font-size:0.85rem; margin-top:8px; margin-bottom:0; font-weight:bold;"></p></div>' +
     coinsBoxHTML +
     '<select name="pay" class="form-input"><option value="Cash">Cash / Pay at Counter</option>' + (config.onlinePaymentActive ? '<option value="Online">Online UPI</option>' : '') + '</select><h3 id="modalTotal" style="text-align:right; border-top:1px solid #e5e7eb; padding-top:15px; color:#111827;"></h3><label style="display:flex; align-items:flex-start; text-align:left; gap:10px; margin-bottom:20px; font-size:0.9rem; color:#9ca3af; cursor:pointer;"><input type="checkbox" id="termsOrderCheck" style="margin-top:4px; transform:scale(1.2);"><span>I agree to the <a href="/terms" target="_blank" style="color:#4f46e5;">Terms & Conditions</a> and <a href="/privacy" target="_blank" style="color:#4f46e5;">Privacy Policy</a>.</span></label><button type="button" onclick="safeSubmit()" class="btn-primary">CONFIRM ORDER 🚀</button><button type="button" onclick="document.getElementById(\'orderModal\').style.display=\'none\'" style="background:none; border:none; color:#6b7280; margin-top:15px; width:100%; cursor:pointer; font-weight:600;">Cancel</button></form></div></div>' +
-    '<footer id="footer" class="footer"><div style="margin-bottom:15px;"><a href="/terms">Terms</a> | <a href="/refund">Refunds</a> | <a href="/privacy">Privacy</a></div><div style="margin-bottom:15px; font-size:1.1rem; color:#374151;"><i class="fa-solid fa-location-dot" style="color:#4f46e5;"></i> Hanumangarh Town</div><div style="margin: 20px 0;"><a href="tel:+919588896647" style="color:#10b981; font-size:2rem; margin:0 15px;"><i class="fa-solid fa-phone"></i></a><a href="https://wa.me/919588896647" style="color:#25D366; font-size:2rem; margin:0 15px;"><i class="fa-brands fa-whatsapp"></i></a><a href="https://instagram.com/karnicafe" style="color:#E1306C; font-size:2rem; margin:0 15px;"><i class="fa-brands fa-instagram"></i></a></div><div style="color:#6b7280;">© 2026 Karni Cafe. Crafted with <span style="color:#ef4444;">♥</span> by <a href="https://aman-bishnoi-wrold.oneapp.dev" style="color:#4f46e5; font-weight:bold;">Aman Bishnoi</a>.</div></footer><div id="advRobot" class="adv-idle"><svg viewBox="0 0 200 250" width="100%" height="100%"><defs><linearGradient id="bodyGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffffff" /><stop offset="100%" stop-color="#cbd5e1" /></linearGradient><linearGradient id="faceGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#312e81" /><stop offset="100%" stop-color="#1e1b4b" /></linearGradient><filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="6" flood-opacity="0.15" /></filter><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter></defs><g class="rb-leg-l" transform-origin="70 210"><rect x="60" y="210" width="12" height="30" rx="6" fill="#312e81" /><rect x="55" y="230" width="20" height="15" rx="5" fill="#1e293b" /></g><g class="rb-leg-r" transform-origin="140 210"><rect x="130" y="210" width="12" height="30" rx="6" fill="#312e81" /><rect x="125" y="230" width="20" height="15" rx="5" fill="#1e293b" /></g><g class="rb-arm-l" transform-origin="60 140"><path d="M 60 140 Q 20 180 40 210" fill="none" stroke="#312e81" stroke-width="12" stroke-linecap="round" /><rect x="15" y="190" width="40" height="50" rx="4" fill="#3b82f6" transform="rotate(-15 35 215)" /><line x1="25" y1="200" x2="45" y2="200" stroke="#fff" stroke-width="3" transform="rotate(-15 35 215)" /><line x1="25" y1="210" x2="40" y2="210" stroke="#fff" stroke-width="3" transform="rotate(-15 35 215)" /><circle cx="40" cy="210" r="8" fill="#cbd5e1" /></g><g class="rb-arm-r" transform-origin="140 140"><path d="M 140 140 Q 180 180 160 210" fill="none" stroke="#312e81" stroke-width="12" stroke-linecap="round" /><rect x="155" y="190" width="6" height="35" rx="3" fill="#fbbf24" transform="rotate(30 158 207)" /><polygon points="155,225 161,225 158,235" fill="#1e293b" transform="rotate(30 158 207)" /><circle cx="160" cy="210" r="8" fill="#cbd5e1" /></g><rect x="50" y="120" width="100" height="110" rx="40" fill="url(#bodyGrad)" filter="url(#shadow)" class="rb-body" /><g class="rb-body" transform="translate(100, 135)"><path d="M -15 -10 L -15 10 L 0 0 Z" fill="#fbbf24" /><path d="M 15 -10 L 15 10 L 0 0 Z" fill="#fbbf24" /><circle cx="0" cy="0" r="4" fill="#f59e0b" /></g><g class="rb-head"><rect x="95" y="10" width="10" height="30" fill="#94a3b8" /><rect x="60" y="5" width="80" height="25" rx="5" fill="#312e81" /><text x="100" y="22" fill="#fbbf24" font-size="12" font-family="sans-serif" font-weight="bold" text-anchor="middle">WELCOME</text><rect x="30" y="35" width="140" height="90" rx="40" fill="url(#bodyGrad)" filter="url(#shadow)" /><rect x="45" y="45" width="110" height="70" rx="25" fill="url(#faceGrad)" /><g class="rb-eyes" filter="url(#glow)"><rect x="65" y="65" width="14" height="22" rx="7" fill="#fbbf24" /><rect x="120" y="65" width="14" height="22" rx="7" fill="#fbbf24" /></g><path class="rb-mouth" filter="url(#glow)" /></g></svg></div><script>fee = feeConfig;</script></body></html>');
+    loginPopupHTML + '<script>fee = feeConfig;</script></body></html>');
 });
 
 // --- ACCOUNT / PROFILE DASHBOARD ---
@@ -549,12 +591,31 @@ router.get('/account', async (req, res) => {
 </html>`);
     }
 
-    const user = req.user;
-    const config = await StoreSetting.findOne({ appId: 'karni_core' });
-    let orders = [];
+    const user = await Customer.findById(req.user._id) || req.user;
+    
+    // Fetch last 15 orders for this customer based on phone or customer ID
+    let ordersQuery = [];
     if (user.phone) {
-        orders = await Order.find({ phone: user.phone }).sort({ date: -1 });
+        ordersQuery = await Order.find({ customerPhone: user.phone }).sort({ date: -1 }).limit(15);
+    } else {
+        ordersQuery = await Order.find({ _id: { $in: [] } }); // No phone = no orders matched
     }
+    const orders = ordersQuery;
+    
+    let promoCard = '';
+    if (user.specialPromoCode) {
+        promoCard = `
+        <div class="card" style="border-left: 4px solid #f59e0b; background:#fffbeb;">
+            <h3 style="color:#b45309; margin-top:0; font-size:1.2rem; font-weight:700; margin-bottom:5px;">🎁 Your VIP Promo</h3>
+            <p style="color:#b45309; margin:0 0 10px 0; font-size:0.9rem;">${user.specialPromoDesc}</p>
+            <div style="background:#fef3c7; border:2px dashed #f59e0b; padding:10px; text-align:center; border-radius:8px; font-weight:bold; letter-spacing:2px; font-size:1.5rem; color:#d97706;">
+                ${user.specialPromoCode}
+            </div>
+            <p style="font-size:0.8rem; color:#92400e; margin:10px 0 0 0; text-align:center;">Copy this code and use it at checkout!</p>
+        </div>`;
+    }
+    
+    const config = await StoreSetting.findOne({ appId: 'karni_core' });
     
     let ordersHtml = orders.map(o => {
         let statusColor = '#4f46e5';
@@ -679,6 +740,8 @@ router.get('/account', async (req, res) => {
             <p style="margin:0 0 5px 0;">Earn <b>${config.coinRewardPercent || 5}% Karni Coins</b> back on every order value (e.g. ₹200 order gets ${200 * (config.coinRewardPercent || 5)/100} coins).</p>
             <p style="margin:0;">Once you collect <b>${config.coinRedeemThreshold || 100} Coins</b> (equal to ₹${config.coinRedeemThreshold || 100}), you can redeem them on checkout for a straight flat discount of <b>₹${config.coinRedeemThreshold || 100}</b>! (Min Order to Redeem: ₹${config.coinMinOrderValue || 100})</p>
         </div>
+        
+        ${promoCard}
  
         <!-- Orders Section -->
         <div class="card">
