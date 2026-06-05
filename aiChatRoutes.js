@@ -52,7 +52,7 @@ Rules for cartUpdates:
 - "triggerCheckout" should be true ONLY if the user says "Place order", "Checkout", or explicitly confirms.`;
 
         const response = await ai.models.generateContent({
-            model: 'gemini-1.5-flash',
+            model: 'gemini-2.5-flash',
             contents: req.body.messages,
             config: {
                 systemInstruction: systemInstruction,
