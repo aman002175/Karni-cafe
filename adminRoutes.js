@@ -36,18 +36,18 @@ router.post(ADMIN_AUTH, async (req, res) => { try { const a = await Admin.findOn
 router.get('/admin/orders', isAdmin, async (req, res) => {
     const orders = await Order.find({ workflow: 'Admin' });
     const packagedItemsDb = await MenuItem.find({ isPackaged: true }).select('name');
-    const packagedNames = packagedItemsDb.map(i => i.name);
+    const packagedNames = packagedItemsDb.map(i => (i.name || '').trim().toLowerCase());
 
     const renderOrders = (list) => list.map(o => {
         let locUI = o.tableNo.startsWith('http')
             ? '<a href="'+o.tableNo+'" target="_blank" style="color:#3b82f6; text-decoration:underline; font-weight:bold;"><i class="fa-solid fa-map-location-dot"></i> Open Map</a>'
             : 'Loc: ' + o.tableNo;
 
-        let allPackaged = o.items.length > 0 && o.items.every(i => packagedNames.includes(i.name.replace(/\s*\([^)]*\)\s*$/, '').trim()));
+        let allPackaged = o.items.length > 0 && o.items.every(i => packagedNames.includes((i.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase()));
         let btnHtml = allPackaged ? '<button class="btn-green" style="background:#8b5cf6;">Dispatch 📦</button>' : '<button class="btn-green">Chef 👨‍🍳</button>';
 
         let itemsHtml = o.items.map(i => {
-            let pFlag = packagedNames.includes(i.name.replace(/\s*\([^)]*\)\s*$/, '').trim()) ? ' <span style="font-size:0.7rem; background:#e0e7ff; color:#4338ca; padding:2px 6px; border-radius:10px; font-weight:bold;">📦 Packed</span>' : '';
+            let pFlag = packagedNames.includes((i.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase()) ? ' <span style="font-size:0.7rem; background:#e0e7ff; color:#4338ca; padding:2px 6px; border-radius:10px; font-weight:bold;">📦 Packed</span>' : '';
             return i.name + pFlag + ' x' + i.qty;
         }).join('<br>');
 
@@ -85,8 +85,8 @@ router.get('/admin/orders', isAdmin, async (req, res) => {
                 if (document.getElementById("alarmBtn")) return;
                 let btn = document.createElement("button");
                 btn.id = "alarmBtn";
-                btn.innerHTML = "🔊 TAP TO ENABLE NEW ORDER ALARM";
-                btn.style.cssText = "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9999;background:#ef4444;color:white;font-size:1.3rem;font-weight:bold;border:none;cursor:pointer;padding:25px 40px;border-radius:15px;box-shadow:0 10px 30px rgba(239,68,68,0.5);";
+                btn.innerHTML = "🔊 Alarm";
+                btn.style.cssText = "position:fixed;top:12px;right:60px;z-index:9999;background:#ef4444;color:white;font-size:0.75rem;font-weight:bold;border:none;cursor:pointer;padding:6px 12px;border-radius:20px;box-shadow:0 2px 8px rgba(239,68,68,0.5);";
                 btn.onclick = function() {
                     alarm.play();
                     localStorage.setItem("karniAlarmEnabled", "true");
@@ -114,8 +114,8 @@ router.post('/admin/push/:id', isAdmin, async (req, res) => {
     // Check if all items are packaged (strip size suffix like '(S)' from order item names)
     let allPackaged = true;
     for (const item of o.items) {
-        const baseName = item.name.replace(/\s*\([^)]*\)\s*$/, '').trim();
-        const menuItem = await MenuItem.findOne({ name: baseName });
+        const baseName = (item.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+        const menuItem = await MenuItem.findOne({ name: { $regex: new RegExp("^" + baseName + "$", "i") } });
         if (!menuItem || !menuItem.isPackaged) {
             allPackaged = false;
             break;

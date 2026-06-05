@@ -12,14 +12,14 @@ router.get('/chef/dash', async (req, res) => {
     
     // Get list of packaged item names
     const packagedItemsDb = await MenuItem.find({ isPackaged: true }).select('name');
-    const packagedNames = packagedItemsDb.map(i => i.name);
+    const packagedNames = packagedItemsDb.map(i => (i.name || '').trim().toLowerCase());
     
     const allOrders = await Order.find({workflow:'Chef'}).sort({ date: 1 });
     
     // Filter: only show orders that have at least one NON-packaged item
     const o = allOrders.filter(x => {
         if (!x.items || x.items.length === 0) return true;
-        return x.items.some(item => !packagedNames.includes(item.name.replace(/\s*\([^)]*\)\s*$/, '').trim()));
+        return x.items.some(item => !packagedNames.includes((item.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase()));
     });
     
     let html = o.map(x => {
@@ -27,7 +27,7 @@ router.get('/chef/dash', async (req, res) => {
         
         // Only show non-packaged items to chef, mark packaged ones as auto-ready
         let itemList = (x.items && x.items.length) ? x.items.map(i => {
-            let isPackaged = packagedNames.includes(i.name.replace(/\s*\([^)]*\)\s*$/, '').trim());
+            let isPackaged = packagedNames.includes((i.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase());
             if (isPackaged) {
                 return '<div style="display:flex; justify-content:space-between; border-bottom:1px dashed #e5e7eb; padding:10px 0; color:#9ca3af; font-size:1rem;"><span>'+i.name+' <span style="font-size:0.7rem; background:#d1fae5; color:#065f46; padding:2px 6px; border-radius:10px;">📦 Packed</span></span><b style="color:#9ca3af;">x'+i.qty+'</b></div>';
             }
@@ -37,7 +37,7 @@ router.get('/chef/dash', async (req, res) => {
         let locUI = x.tableNo.startsWith('http') ? '<a href="'+x.tableNo+'" target="_blank" style="color:#3b82f6; text-decoration:underline; font-weight:bold;"><i class="fa-solid fa-map-location-dot"></i> Open Map</a>' : 'Loc: ' + x.tableNo;
         
         // Check if ALL items in this order are packaged
-        let allItemsPackaged = x.items && x.items.length > 0 && x.items.every(i => packagedNames.includes(i.name.replace(/\s*\([^)]*\)\s*$/, '').trim()));
+        let allItemsPackaged = x.items && x.items.length > 0 && x.items.every(i => packagedNames.includes((i.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase()));
 
         let actionBtn = '';
         if (allItemsPackaged) {
@@ -71,8 +71,8 @@ router.get('/chef/dash', async (req, res) => {
                 if (document.getElementById("alarmBtn")) return;
                 let btn = document.createElement("button");
                 btn.id = "alarmBtn";
-                btn.innerHTML = "🔊 TAP TO ENABLE CHEF ALARM";
-                btn.style.cssText = "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9999;background:#f59e0b;color:white;font-size:1.3rem;font-weight:bold;border:none;cursor:pointer;padding:25px 40px;border-radius:15px;box-shadow:0 10px 30px rgba(245,158,11,0.5);";
+                btn.innerHTML = "🔊 Alarm";
+                btn.style.cssText = "position:fixed;top:12px;right:100px;z-index:9999;background:#f59e0b;color:white;font-size:0.75rem;font-weight:bold;border:none;cursor:pointer;padding:6px 12px;border-radius:20px;box-shadow:0 2px 8px rgba(245,158,11,0.5);";
                 btn.onclick = function() {
                     alarm.play();
                     localStorage.setItem("karniChefAlarmEnabled", "true");
@@ -101,7 +101,7 @@ router.get('/chef/history', async (req, res) => {
         if (!x.items || x.items.length === 0) return true;
         let allPackaged = true;
         for (let item of x.items) {
-            if (!packagedNames.includes(item.name.replace(/\s*\([^)]*\)\s*$/, '').trim())) {
+            if (!packagedNames.includes((item.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase())) {
                 allPackaged = false;
                 break;
             }
