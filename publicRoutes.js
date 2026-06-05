@@ -1242,8 +1242,10 @@ router.post('/api/rate-order', async (req, res) => {
             totalRating += item.rating;
             numItems++;
             const baseName = (item.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+            // Handle cases where DB name has trailing spaces
+            const safeBaseName = baseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             await MenuItem.updateOne(
-                { name: { $regex: new RegExp("^" + baseName + "$", "i") } },
+                { name: { $regex: new RegExp("^\\s*" + safeBaseName + "\\s*$", "i") } },
                 { $inc: { ratingSum: item.rating, ratingCount: 1 } }
             );
         }
@@ -1498,8 +1500,9 @@ router.get('/api/repair-ratings', async (req, res) => {
         for (const item of order.items) {
             if (item.rating && item.rating > 0) {
                 const baseName = (item.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+                const safeBaseName = baseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
                 await MenuItem.updateOne(
-                    { name: { $regex: new RegExp("^" + baseName + "$", "i") } },
+                    { name: { $regex: new RegExp("^\\s*" + safeBaseName + "\\s*$", "i") } },
                     { $inc: { ratingSum: item.rating, ratingCount: 1 } }
                 );
                 fixed++;
