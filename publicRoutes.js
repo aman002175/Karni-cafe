@@ -596,7 +596,7 @@ router.get('/account', async (req, res) => {
     // Fetch last 15 orders for this customer based on phone or customer ID
     let ordersQuery = [];
     if (user.phone) {
-        ordersQuery = await Order.find({ customerPhone: user.phone }).sort({ date: -1 }).limit(15);
+        ordersQuery = await Order.find({ phone: user.phone }).sort({ date: -1 }).limit(15);
     } else {
         ordersQuery = await Order.find({ _id: { $in: [] } }); // No phone = no orders matched
     }
