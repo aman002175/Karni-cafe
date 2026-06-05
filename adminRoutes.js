@@ -275,7 +275,8 @@ router.get('/admin/inventory', isAdmin, async (req, res) => {
         let avgRating = i.ratingCount > 0 ? (i.ratingSum / i.ratingCount).toFixed(1) : 'No reviews';
         let starsStr = i.ratingCount > 0 ? `⭐️ ${avgRating} (${i.ratingCount} reviews)` : 'No reviews yet';
         let pColor = i.isPackaged ? '#10b981' : '#9ca3af';
-        let pForm = '<form action="/admin/toggle-pkg/'+i._id+'" method="POST" style="margin:0;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button class="btn" style="background:'+pColor+'; padding:10px; width:45px;" title="Toggle Packaged (Skip Chef)">📦</button></form>';
+        let pLabel = i.isPackaged ? '📦 ON' : '📦 OFF';
+        let pForm = '<form action="/admin/toggle-pkg/'+i._id+'" method="POST" style="margin:0;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button class="btn" style="background:'+pColor+'; padding:8px 12px; font-size:0.75rem; font-weight:bold;" title="Toggle Packaged (Skip Chef)">'+pLabel+'</button></form>';
         return '<div class="card"><div style="display:flex; align-items:center; gap:15px;"><img src="'+(i.img||'')+'" style="width:60px; height:60px; border-radius:8px; object-fit:cover; border:1px solid #e5e7eb;"><div style="flex:1;"><b>'+i.name+'</b><br><small style="color:#6b7280;">₹'+i.price+' | '+i.category+'</small><br><small style="color:#888;">Rating: '+starsStr+'</small><br><small style="color:#888;">'+(i.desc||'')+'</small></div><div style="display:flex; gap:10px;">'+pForm+'<form action="/admin/del-item/'+i._id+'" method="POST" style="margin:0;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button class="btn-red" style="padding:10px; width:45px;">🗑️</button></form></div></div></div>';
     }).join('');
     res.send(head + nav + '<div style="padding:20px;"><h2>Stock Management</h2>' +

@@ -36,8 +36,14 @@ router.get('/chef/dash', async (req, res) => {
         
         let locUI = x.tableNo.startsWith('http') ? '<a href="'+x.tableNo+'" target="_blank" style="color:#3b82f6; text-decoration:underline; font-weight:bold;"><i class="fa-solid fa-map-location-dot"></i> Open Map</a>' : 'Loc: ' + x.tableNo;
         
+        // Check if ALL items in this order are packaged
+        let allItemsPackaged = x.items && x.items.length > 0 && x.items.every(i => packagedNames.includes(i.name.replace(/\s*\([^)]*\)\s*$/, '').trim()));
+
         let actionBtn = '';
-        if (x.trackingStatus === 'Confirmed' || x.trackingStatus === 'In Queue') {
+        if (allItemsPackaged) {
+            // All items are packaged - show direct ready button
+            actionBtn = '<form action="/chef/ready/'+x._id+'" method="POST" style="margin:0;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button style="background:#10b981; color:#fff; font-weight:bold; padding:15px; border:none; border-radius:8px; width:100%; font-size:1.1rem; cursor:pointer; margin-top:15px;">MARK READY ✅ (All Packed)</button></form>';
+        } else if (x.trackingStatus === 'Confirmed' || x.trackingStatus === 'In Queue') {
             actionBtn = '<form action="/chef/start/'+x._id+'" method="POST" style="margin:0;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button style="background:#4f46e5; color:#fff; font-weight:bold; padding:15px; border:none; border-radius:8px; width:100%; font-size:1.1rem; cursor:pointer; margin-top:15px;">START COOKING 🍳</button></form>';
         } else {
             actionBtn = '<form action="/chef/ready/'+x._id+'" method="POST" style="margin:0;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button style="background:#10b981; color:#fff; font-weight:bold; padding:15px; border:none; border-radius:8px; width:100%; font-size:1.1rem; cursor:pointer; margin-top:15px;">MARK READY ✅</button></form>';
