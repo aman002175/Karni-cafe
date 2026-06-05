@@ -2,6 +2,7 @@ require('dotenv').config(); // ✅ FIX: Must be loaded BEFORE any other require 
 
 const express = require('express');
 const session = require('express-session');
+const MongoStore = require('connect-mongo');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { csrfMiddleware } = require('./security');
@@ -75,13 +76,18 @@ app.use(session({
         console.warn('⚠️  WARNING: Using default session secret. Set SESSION_SECRET in .env for production!');
         return 'panda-enterprise-dev-only-v3';
     })(),
-    resave: true,               // ✅ Re-save session on each request to keep CSRF token fresh
-    saveUninitialized: true,        // ✅ Required for CSRF: session must be saved on GET so token is available on POST
+    store: MongoStore.create({ 
+        mongoUrl: process.env.MONGODB_URI,
+        collectionName: 'sessions',
+        ttl: 30 * 24 * 60 * 60 // 30 days
+    }),
+    resave: false,               
+    saveUninitialized: false,        
     cookie: {
         httpOnly: true,             // ✅ FIX: Prevents JS access to session cookie (XSS mitigation)
         secure: process.env.NODE_ENV === 'production', // HTTPS only in production
         sameSite: 'lax',            // lax is required for OAuth redirect session persistence
-        maxAge: 8 * 60 * 60 * 1000 // 8 hours session lifetime
+        maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days session lifetime
     }
 }));
 
