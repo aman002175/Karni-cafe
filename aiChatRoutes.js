@@ -19,14 +19,16 @@ router.post('/api/ai-chat', async (req, res) => {
         const menuItems = await MenuItem.find();
         let menuText = "MENU:\n";
         menuItems.forEach(item => {
-            menuText += `- ${item.name}`;
-            if (item.variants && item.variants.length > 0) {
-                menuText += ` (Variants: ${item.variants.map(v => v.size + ' ₹' + v.price).join(', ')})`;
+            let sizes = [];
+            if (item.priceS > 0) sizes.push(`S ₹${item.priceS}`);
+            if (item.priceM > 0) sizes.push(`M ₹${item.priceM}`);
+            if (item.priceL > 0) sizes.push(`L ₹${item.priceL}`);
+            
+            if (sizes.length > 0) {
+                menuText += `- ${item.name} (Sizes: ${sizes.join(', ')})\n`;
             } else {
-                menuText += ` (₹${item.price})`;
+                menuText += `- ${item.name} (₹${item.price})\n`;
             }
-            if (!item.inStock) menuText += ` [OUT OF STOCK]`;
-            menuText += '\n';
         });
 
         const systemInstruction = `You are Karni Cafe AI Assistant.
