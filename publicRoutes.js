@@ -352,6 +352,9 @@ router.get('/logout', (req, res, next) => {
 });
 
 router.get('/', checkActive, async (req, res) => {
+    if (req.user && (!req.user.phone || !req.user.manualAddress)) {
+        return res.send('<script>alert("Please complete your profile by providing your WhatsApp number and Manual Delivery Address before ordering."); window.location="/account";</script>');
+    }
     const items = await MenuItem.find(); const categories = await Category.find();
     const menuPhotos = await MenuCard.find(); const config = await StoreSetting.findOne({ appId: 'karni_core' });
     const banners = await Banner.find();
@@ -709,7 +712,8 @@ router.get('/', checkActive, async (req, res) => {
     '<div id="trackModal" class="modal" style="align-items:center; justify-content:center; flex-direction:column; display:none;"><div class="card" style="width:100%; max-width:400px; margin:0; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);"><h2 style="color:#111827; font-size:1.8rem; font-weight:700; margin-top:0; text-align:center;">Track Status</h2><label style="font-size:0.75rem; color:#6b7280; display:block; margin-bottom:4px; font-weight:600;">Phone Number or Order ID</label><input id="tQ" class="form-input" placeholder="Enter Phone or ID"><button onclick="track()" class="btn-primary">SEARCH</button><div id="tR" style="margin-top:20px; background:#f3f4f6; padding:15px; border-radius:10px; width:100%; border:1px solid #e5e7eb; box-sizing:border-box;"></div><button onclick="document.getElementById(\'trackModal\').style.display=\'none\'" style="background:none; border:none; color:#6b7280; margin-top:20px; width:100%; cursor:pointer; font-weight:600;">Close</button></div></div>' +
     '<div id="hallModal" class="modal" style="align-items:center; justify-content:center; flex-direction:column; display:none;"><div class="card" style="width:100%; max-width:440px; margin:0; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);"><h2 style="color:#111827; font-size:1.8rem; font-weight:700; margin-top:0; text-align:center;">Book Hall 🎉</h2><p style="color:#6b7280; text-align:center; margin-top:0; margin-bottom:20px;">Hourly Rate: ₹'+config.hallHourlyRate+'</p><form action="/book-hall" method="POST" style="width:100%; margin:0;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><label style="font-size:0.75rem; color:#6b7280; display:block; margin-bottom:4px; font-weight:600;">Full Name</label><input name="name" placeholder="Full Name" class="form-input" value="'+userName+'" required><label style="font-size:0.75rem; color:#6b7280; display:block; margin-bottom:4px; font-weight:600;">WhatsApp Number</label><input name="phone" placeholder="WhatsApp No" class="form-input" value="'+userPhone+'" required><label style="font-size:0.75rem; color:#6b7280; display:block; margin-bottom:4px; font-weight:600;">Booking Date</label><input type="date" name="date" class="form-input" required><label style="font-size:0.75rem; color:#6b7280; display:block; margin-bottom:4px; font-weight:600;">Select Time Slot</label><select name="slot" class="form-input" required>'+slotOptions+'</select><button type="submit" class="btn-primary">SUBMIT REQUEST</button><button type="button" onclick="document.getElementById(\'hallModal\').style.display=\'none\'" style="background:none; border:none; color:#6b7280; margin-top:15px; width:100%; cursor:pointer; font-weight:600;">Cancel</button></form></div></div>' +
     '<div id="orderModal" class="modal"><div class="card" style="width:100%; max-width:480px; margin:0 auto; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);"><h2 style="color:#111827; font-size:1.8rem; font-weight:700; margin-top:0; text-align:center;">Checkout</h2><div style="display:flex; gap:10px; margin-bottom:15px;"><button id="btnC" class="type-btn active" onclick="setType(\'Cafe\')">Dine-in</button>' + (config.homeDeliveryActive ? '<button id="btnD" class="type-btn" onclick="setType(\'Delivery\')">Delivery</button>' : '') + '</div><form id="mainForm" action="/submit-order" method="POST" style="margin:0;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input type="hidden" name="cart" id="cData"><input type="hidden" name="type" id="tIn" value="Cafe"><input type="hidden" name="amt" id="fAmt"><input type="hidden" name="lat" id="latIn"><input type="hidden" name="lng" id="lngIn"><input type="hidden" name="redeemCoins" id="redeemCoinsIn" value="false"><input type="hidden" name="appliedPromoCode" id="appliedPromoIn" value=""><label style="font-size:0.75rem; color:#6b7280; display:block; margin-bottom:4px; font-weight:600;">Full Name</label><input name="name" placeholder="Full Name" class="form-input" value="'+userName+'" required><label style="font-size:0.75rem; color:#6b7280; display:block; margin-bottom:4px; font-weight:600;">WhatsApp Number</label><input name="phone" id="phIn" placeholder="WhatsApp No." class="form-input" value="'+userPhone+'" required><div id="locW" style="display:none;"><p style="color:#4b5563; font-size:0.85rem; margin-top:0;">Delivery Charge: ₹'+config.deliveryCharge+'</p></div>' + 
-    '<div style="position:relative; margin-bottom:12px;"><label style="font-size:0.75rem; color:#6b7280; display:block; margin-bottom:4px; font-weight:600;">Location / Table No.</label><input name="loc" id="locIn" placeholder="Table Number (e.g. Table 4)" class="form-input" style="margin-bottom:0; padding-right:14px;" required><i id="gpsIconBtn" class="fa-solid fa-location-crosshairs" onclick="getGPS()" style="position:absolute; right:15px; top:15px; color:#4f46e5; font-size:1.4rem; cursor:pointer; display:none;" title="Get GPS Location"></i></div>' +
+    '<div style="position:relative; margin-bottom:12px;"><label style="font-size:0.75rem; color:#6b7280; display:block; margin-bottom:4px; font-weight:600;">Manual Delivery Address</label><input name="manualAddress" id="manualLocIn" placeholder="House No., Building, Street" class="form-input" value="'+(req.user ? req.user.manualAddress || \'\' : \'\')+'" style="margin-bottom:0;" required></div>' +
+    '<div style="position:relative; margin-bottom:12px;"><label style="font-size:0.75rem; color:#6b7280; display:block; margin-bottom:4px; font-weight:600;">GPS Link / Table No.</label><input name="loc" id="locIn" placeholder="Table Number (e.g. Table 4) or GPS Link" class="form-input" style="margin-bottom:0; padding-right:14px;"><i id="gpsIconBtn" class="fa-solid fa-location-crosshairs" onclick="getGPS()" style="position:absolute; right:15px; top:15px; color:#4f46e5; font-size:1.4rem; cursor:pointer; display:none;" title="Get GPS Location"></i></div>' +
     '<div style="background:#f3f4f6; padding:15px; border-radius:8px; border:1px solid #e5e7eb; margin-bottom:12px;"><label style="font-size:0.8rem; color:#4b5563; margin-bottom:5px; display:block; font-weight:600;">Have a Promo/VIP Code?</label><div style="display:flex; gap:10px;"><input id="cpnCode" placeholder="Enter Code" class="form-input" style="margin:0;"><button type="button" onclick="applyCoupon()" class="btn-green" style="width:auto; padding:0 20px;">APPLY</button></div><p id="cpnMsg" style="font-size:0.85rem; margin-top:8px; margin-bottom:0; font-weight:bold;"></p></div>' +
     coinsBoxHTML +
     '<label style="font-size:0.75rem; color:#6b7280; display:block; margin-bottom:4px; font-weight:600;">Payment Method</label><select name="pay" class="form-input"><option value="Cash">Cash / Pay at Counter</option>' + (config.onlinePaymentActive ? '<option value="Online">Online UPI</option>' : '') + '</select><h3 id="modalTotal" style="text-align:right; border-top:1px solid #e5e7eb; padding-top:15px; color:#111827;"></h3><label style="display:flex; align-items:flex-start; text-align:left; gap:10px; margin-bottom:20px; font-size:0.9rem; color:#9ca3af; cursor:pointer;"><input type="checkbox" id="termsOrderCheck" style="margin-top:4px; transform:scale(1.2);"><span>I agree to the <a href="/terms" target="_blank" style="color:#4f46e5;">Terms & Conditions</a> and <a href="/privacy" target="_blank" style="color:#4f46e5;">Privacy Policy</a>.</span></label><button type="button" onclick="safeSubmit()" class="btn-primary">CONFIRM ORDER 🚀</button><button type="button" onclick="document.getElementById(\'orderModal\').style.display=\'none\'" style="background:none; border:none; color:#6b7280; margin-top:15px; width:100%; cursor:pointer; font-weight:600;">Cancel</button></form></div></div>' +
@@ -947,9 +951,12 @@ router.get('/account', async (req, res) => {
                 <label style="font-size:0.8rem; color:#aaa;">WhatsApp Number</label>
                 <input name="phone" placeholder="10 Digit Number (to link order history)" value="${user.phone}" class="form-input" required>
                 
-                <label style="font-size:0.8rem; color:#aaa;">Default Delivery Address</label>
+                <label style="font-size:0.8rem; color:#aaa;">Manual Delivery Address (Required)</label>
+                <input name="manualAddress" placeholder="House No., Building, Street Name" value="${user.manualAddress || ''}" class="form-input" required>
+                
+                <label style="font-size:0.8rem; color:#aaa;">GPS Delivery Map Link (Optional)</label>
                 <div style="position:relative; margin-bottom:12px;">
-                    <input name="address" id="profileAddressIn" placeholder="Saved Address" value="${user.savedAddress || ''}" class="form-input" style="margin-bottom:0; padding-right:40px;">
+                    <input name="address" id="profileAddressIn" placeholder="GPS Link" value="${user.savedAddress || ''}" class="form-input" style="margin-bottom:0; padding-right:40px;">
                     <i class="fa-solid fa-location-crosshairs" onclick="getProfileGPS()" style="position:absolute; right:15px; top:15px; color:#4f46e5; font-size:1.4rem; cursor:pointer;" title="Get GPS Location"></i>
                 </div>
                 
@@ -1314,9 +1321,12 @@ router.get('/account', async (req, res) => {
 
 router.post('/api/update-profile', async (req, res) => {
     if (!req.user) return res.status(401).send("Unauthorized");
-    const { name, phone, address } = req.body;
+    const { name, phone, address, manualAddress } = req.body;
     if (phone && !/^\d{10}$/.test(phone)) {
         return res.send("<script>alert('Invalid 10-digit phone number'); window.location='/account';</script>");
+    }
+    if (!manualAddress || manualAddress.trim() === '') {
+        return res.send("<script>alert('Please provide a manual address'); window.location='/account';</script>");
     }
     
     // Check if another customer already has this phone number registered
@@ -1330,14 +1340,16 @@ router.post('/api/update-profile', async (req, res) => {
         user.name = name || user.name;
         user.phone = phone;
         user.savedAddress = address || user.savedAddress;
+        user.manualAddress = manualAddress || user.manualAddress;
         user.coins = (user.coins || 0) + (otherUser.coins || 0);
         user.totalOrders = (user.totalOrders || 0) + (otherUser.totalOrders || 0);
         await user.save();
     } else {
         const user = await Customer.findById(req.user._id);
         user.name = name || user.name;
-        user.phone = phone || user.phone;
+        user.phone = phone;
         user.savedAddress = address || user.savedAddress;
+        user.manualAddress = manualAddress || user.manualAddress;
         await user.save();
     }
     
@@ -1635,6 +1647,7 @@ router.post('/submit-order', async (req, res) => {
             customerName: req.body.name, 
             phone: req.body.phone, 
             tableNo: finalLoc, 
+            manualAddress: req.body.manualAddress,
             orderType: req.body.type, 
             paymentMethod: req.body.pay, 
             items, 

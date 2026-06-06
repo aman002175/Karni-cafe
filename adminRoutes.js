@@ -70,6 +70,9 @@ router.get('/admin/orders', isAdmin, async (req, res) => {
         let locUI = o.tableNo.startsWith('http')
             ? '<a href="'+o.tableNo+'" target="_blank" style="color:#3b82f6; text-decoration:underline; font-weight:bold;"><i class="fa-solid fa-map-location-dot"></i> Open Map</a>'
             : 'Loc: ' + o.tableNo;
+        if (o.manualAddress) {
+            locUI += '<br><span style="color:#4b5563; font-size:0.8rem;"><i class="fa-solid fa-house"></i> ' + o.manualAddress + '</span>';
+        }
 
         let allPackaged = o.items.length > 0 && o.items.every(i => packagedNames.includes((i.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase()));
         let btnHtml = allPackaged ? '<button class="btn-green" style="background:#8b5cf6;">Dispatch 📦</button>' : '<button class="btn-green">Chef 👨‍🍳</button>';

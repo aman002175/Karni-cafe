@@ -98,6 +98,9 @@ router.get('/del/dash', async (req, res) => {
     
     let html = settingsHtml + orders.map(x => {
         let locUI = x.tableNo.startsWith('http') ? '<a href="'+x.tableNo+'" target="_blank" style="color:#3b82f6; text-decoration:underline; font-weight:bold;"><i class="fa-solid fa-map-location-dot"></i> Open Map</a>' : '<i class="fa-solid fa-location-dot"></i> ' + x.tableNo;
+        if (x.manualAddress) {
+            locUI += '<br><span style="color:#4b5563; font-size:0.8rem;"><i class="fa-solid fa-house"></i> ' + x.manualAddress + '</span>';
+        }
 
         // If order is not accepted yet
         if (!x.deliveryBoyAccepted) {
