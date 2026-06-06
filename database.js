@@ -125,7 +125,8 @@ const Customer = mongoose.model('Customer', new mongoose.Schema({
     coins: { type: Number, default: 0 },
     coinsRedeemed: { type: Number, default: 0 },
     specialPromoCode: { type: String, default: "" },
-    specialPromoDesc: { type: String, default: "" }
+    specialPromoDesc: { type: String, default: "" },
+    usedCoupons: { type: [String], default: [] }
 }));
 
 const Category = mongoose.model('Category', new mongoose.Schema({

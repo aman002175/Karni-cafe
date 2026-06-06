@@ -1383,7 +1383,17 @@ router.post('/api/rate-order', async (req, res) => {
 });
 
 router.post('/api/apply-coupon', async (req, res) => {
-    const { code, phone, total } = req.body; const c = await StoreSetting.findOne({appId:'karni_core'});
+    const { code, phone, total } = req.body; 
+    const c = await StoreSetting.findOne({appId:'karni_core'});
+    
+    if (!phone) return res.json({s:false, err: "Please enter your Phone Number first to apply coupons!"});
+    const cust = await Customer.findOne({phone: phone});
+    
+    // Check if coupon is already used by this customer
+    if (cust && cust.usedCoupons && cust.usedCoupons.includes(code.toUpperCase())) {
+        return res.json({s:false, err: "You have already used this coupon code!"});
+    }
+
     if (code === c.couponCode) {
         if (total < c.minOrderValue) return res.json({s:false, err: `Min order value is ₹${c.minOrderValue}`});
         return res.json({s:true, disc: c.couponDiscount});
@@ -1394,8 +1404,6 @@ router.post('/api/apply-coupon', async (req, res) => {
         return res.json({s:true, disc: c.aiPromoDiscountAmt, freeItem: c.aiPromoFreeItem});
     }
     if (code === c.loyalCouponCode) {
-        if(!phone) return res.json({s:false, err: "Enter Phone Number first to verify VIP!"});
-        const cust = await Customer.findOne({phone: phone});
         if(cust && cust.totalOrders >= c.loyaltyThreshold) return res.json({s:true, disc: c.loyalCouponDiscount});
         else return res.json({s:false, err: `You need ${c.loyaltyThreshold - (cust ? cust.totalOrders : 0)} more orders to unlock VIP!`});
     }
@@ -1531,24 +1539,34 @@ router.post('/submit-order', async (req, res) => {
         }
 
         // Apply Promo code logic
+        let validCouponApplied = false;
+        let codeUsed = '';
+
         if (req.body.appliedPromoCode) {
-            let codeUsed = req.body.appliedPromoCode.toUpperCase();
-            if (config.aiPromoActive && config.aiPromoCode === codeUsed) {
+            codeUsed = req.body.appliedPromoCode.toUpperCase();
+            
+            if (existing && existing.usedCoupons && existing.usedCoupons.includes(codeUsed)) {
+                 return res.send('<script>alert("You have already used this coupon code!"); window.location="/";</script>');
+            }
+
+            if (config.couponCode === codeUsed) {
+                if (actualBaseTotal >= config.minOrderValue) {
+                    finalAmt -= config.couponDiscount;
+                    validCouponApplied = true;
+                }
+            } else if (config.aiPromoActive && config.aiPromoCode === codeUsed) {
                 if (config.aiPromoUsageLimit === 0 || config.aiPromoUsageCount < config.aiPromoUsageLimit) {
                     if (actualBaseTotal >= config.aiPromoMinOrder) {
-                        if (config.aiPromoDiscountAmt) {
-                            finalAmt -= config.aiPromoDiscountAmt;
-                        }
-                        if (config.aiPromoFreeItem) {
-                            items.push({ name: "🎁 FREE " + config.aiPromoFreeItem, price: 0, qty: 1 });
-                        }
+                        if (config.aiPromoDiscountAmt) finalAmt -= config.aiPromoDiscountAmt;
+                        if (config.aiPromoFreeItem) items.push({ name: "🎁 FREE " + config.aiPromoFreeItem, price: 0, qty: 1 });
                         await StoreSetting.updateOne({appId:'karni_core'}, { $inc: { aiPromoUsageCount: 1 } });
+                        validCouponApplied = true;
                     }
                 }
             } else if (config.loyalCouponCode === codeUsed && req.body.phone) {
-                const cust = await Customer.findOne({phone: req.body.phone});
-                if(cust && cust.totalOrders >= config.loyaltyThreshold) {
+                if(existing && existing.totalOrders >= config.loyaltyThreshold) {
                     finalAmt -= config.loyalCouponDiscount;
+                    validCouponApplied = true;
                 }
             }
         }
@@ -1569,18 +1587,25 @@ router.post('/submit-order', async (req, res) => {
 
         const oId = 'ORD-' + Math.random().toString(36).substring(2,8).toUpperCase();
         
+        let usedCouponsArray = [];
+        if (validCouponApplied && codeUsed) usedCouponsArray.push(codeUsed);
+
         if(existing) {
             existing.totalOrders += 1; 
             if (req.user && !existing.googleId) {
                 existing.googleId = req.user.googleId;
                 existing.email = req.user.email;
             }
+            if (validCouponApplied && codeUsed) {
+                if (!existing.usedCoupons) existing.usedCoupons = [];
+                existing.usedCoupons.push(codeUsed);
+            }
             await existing.save();
         } else {
             if (req.user) {
-                await new Customer({phone: req.body.phone, name: req.body.name, totalOrders: 1, googleId: req.user.googleId, email: req.user.email}).save();
+                await new Customer({phone: req.body.phone, name: req.body.name, totalOrders: 1, googleId: req.user.googleId, email: req.user.email, usedCoupons: usedCouponsArray}).save();
             } else {
-                await new Customer({phone: req.body.phone, name: req.body.name, totalOrders: 1}).save();
+                await new Customer({phone: req.body.phone, name: req.body.name, totalOrders: 1, usedCoupons: usedCouponsArray}).save();
             }
         }
         let finalLoc = req.body.loc;
