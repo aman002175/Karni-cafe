@@ -1433,10 +1433,24 @@ router.post('/api/apply-coupon', async (req, res) => {
 
 router.get('/api/track', async (req, res) => {
     const c = await StoreSetting.findOne({appId:'karni_core'}); const q = req.query.q;
-    const h = await HallBooking.findOne({$or:[{phone:q},{bookingId:q}]});
-    if(h) return res.json({s:true, type:'Hall', st:h.status, msg:h.adminMessage, id:h.bookingId});
-    const o = await Order.findOne({$or:[{phone:q},{orderId:q}], workflow:{$ne:'Resolved'}});
-    if(o) return res.json({s:true, type:'Order', st:o.trackingStatus, c:o.isCancelled, rs:o.cancelReason, id:o.orderId, amt:o.totalPrice, pay:o.paymentMethod, upi:c.upiId, canCancel: (!o.isCancelled && o.trackingStatus === 'In Queue')});
+    const h = await HallBooking.findOne({$or:[{phone:q},{bookingId:q}]}).sort({ createdAt: -1 });
+    const o = await Order.findOne({$or:[{phone:q},{orderId:q}], workflow:{$ne:'Resolved'}}).sort({ date: -1 });
+
+    if (q.startsWith('ORD-') && o) return res.json({s:true, type:'Order', st:o.trackingStatus, c:o.isCancelled, rs:o.cancelReason, id:o.orderId, amt:o.totalPrice, pay:o.paymentMethod, upi:c.upiId, canCancel: (!o.isCancelled && o.trackingStatus === 'In Queue')});
+    if (q.startsWith('HB-') && h) return res.json({s:true, type:'Hall', st:h.status, msg:h.adminMessage, id:h.bookingId});
+
+    if (h && o) {
+        if (h.createdAt > o.date) {
+            return res.json({s:true, type:'Hall', st:h.status, msg:h.adminMessage, id:h.bookingId});
+        } else {
+            return res.json({s:true, type:'Order', st:o.trackingStatus, c:o.isCancelled, rs:o.cancelReason, id:o.orderId, amt:o.totalPrice, pay:o.paymentMethod, upi:c.upiId, canCancel: (!o.isCancelled && o.trackingStatus === 'In Queue')});
+        }
+    } else if (o) {
+        return res.json({s:true, type:'Order', st:o.trackingStatus, c:o.isCancelled, rs:o.cancelReason, id:o.orderId, amt:o.totalPrice, pay:o.paymentMethod, upi:c.upiId, canCancel: (!o.isCancelled && o.trackingStatus === 'In Queue')});
+    } else if (h) {
+        return res.json({s:true, type:'Hall', st:h.status, msg:h.adminMessage, id:h.bookingId});
+    }
+
     res.json({s:false});
 });
 

@@ -216,6 +216,9 @@ app.use((req, res) => {
 
 // ✅ FIX: Global async error handler — prevents server crashes from unhandled promise rejections
 app.use((err, req, res, next) => {
+    if (err.code === 'EBADCSRFTOKEN') {
+        return res.status(403).send('<html><body style="background:#0a0b10; color:#f1c40f; display:flex; justify-content:center; align-items:center; height:100vh; text-align:center; flex-direction:column;"><h2>⚠️ Session Expired</h2><p>Please refresh the page and try again.</p><button onclick="window.location.reload()" style="padding:10px 20px; background:#f1c40f; border:none; border-radius:5px; font-weight:bold; cursor:pointer;">Refresh Page</button></body></html>');
+    }
     console.error('🚨 [SERVER ERROR]', err.stack || err.message);
     res.status(500).send('<html><body style="background:#0a0b10; color:#e74c3c; display:flex; justify-content:center; align-items:center; height:100vh; text-align:center;"><h2>⚠️ Server Error. Please try again.</h2></body></html>');
 });

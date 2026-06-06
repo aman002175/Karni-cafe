@@ -184,7 +184,7 @@ router.post('/admin/cancel/:id', isAdmin, async (req, res) => { const o = await 
 
 router.get('/admin/confirm', isAdmin, async (req, res) => {
     const orders = await Order.find({workflow:'Delivered'});
-    const renderConfirm = (list) => list.map(o => '<div class="card"><b>'+o.orderId+'</b> | '+o.customerName+'<br>₹'+o.totalPrice+'<form action="/admin/resolve/'+o._id+'" method="POST" style="margin-top:10px;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button class="btn-green" style="width:100%;">FINAL CONFIRM ✅</button></form></div>').join('');
+    const renderConfirm = (list) => list.map(o => '<div class="card"><b>'+o.orderId+'</b> | '+o.customerName+'<br><span style="color:#6b7280; font-size:0.8rem;">Base: ₹'+o.baseTotal+' | Discount: ₹'+o.discountAmt+' | Delivery: ₹'+o.deliveryCharge+'</span><br><b style="color:#10b981;">Total: ₹'+o.totalPrice+'</b><form action="/admin/resolve/'+o._id+'" method="POST" style="margin-top:10px;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><button class="btn-green" style="width:100%;">FINAL CONFIRM ✅</button></form></div>').join('');
     
     const cafeHtml = renderConfirm(orders.filter(o => o.orderType !== 'Delivery'));
     const delHtml = renderConfirm(orders.filter(o => o.orderType === 'Delivery'));
@@ -440,10 +440,10 @@ router.get('/admin/halls', isAdmin, async (req, res) => {
         if(mins && !isNaN(mins) && parseInt(mins) > 0) {
             let form = document.createElement('form');
             form.method = 'POST';
-            form.action = '/admin/hall-extend/'+id;
+            form.action = '/admin/hall-extend/' + id;
+            let mInput = document.createElement('input'); mInput.type = 'hidden'; mInput.name = 'mins'; mInput.value = parseInt(mins);
             let csrf = document.createElement('input'); csrf.type = 'hidden'; csrf.name = '_csrf'; csrf.value = '${req.csrfToken()}';
-            let mInp = document.createElement('input'); mInp.type = 'hidden'; mInp.name = 'mins'; mInp.value = mins;
-            form.appendChild(csrf); form.appendChild(mInp);
+            form.appendChild(mInput); form.appendChild(csrf);
             document.body.appendChild(form);
             form.submit();
         }
@@ -1062,6 +1062,34 @@ router.get('/admin/settings', isAdmin, async (req, res) => {
         </div>
     `;
 
+    let slotScript = `<script>
+    let slots = document.getElementById('slotsHidden').value.split(',').map(s=>s.trim()).filter(Boolean);
+    function renderSlots() {
+        let c = document.getElementById('slotsContainer');
+        c.innerHTML = '';
+        slots.forEach((s, i) => {
+            c.innerHTML += '<div style="background:#f1c40f; padding:5px 10px; border-radius:20px; font-size:0.8rem; font-weight:bold; display:flex; align-items:center; gap:5px;">'+s+' <span style="cursor:pointer; color:#e74c3c;" onclick="removeSlot('+i+')">✖</span></div>';
+        });
+        document.getElementById('slotsHidden').value = slots.join(', ');
+    }
+    function t212(t) {
+        let [h, m] = t.split(':'); h=parseInt(h);
+        let ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        return h+':'+m+' '+ampm;
+    }
+    function addSlot() {
+        let st = document.getElementById('sTime').value;
+        let et = document.getElementById('eTime').value;
+        if(st && et) {
+            slots.push(t212(st) + ' - ' + t212(et));
+            renderSlots();
+        } else { alert("Please select both Start and End time"); }
+    }
+    function removeSlot(i) { slots.splice(i, 1); renderSlots(); }
+    renderSlots();
+    </script>`;
+
     res.send(head + nav + '<div style="padding:20px;">' +
         '<details class="card" style="margin-bottom:15px; border-left:5px solid #2ecc71;" open>' +
         '  <summary style="font-size:1.2rem; font-weight:bold; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center;"><span>📸 Menu Photo Setup</span><span style="font-size:0.9rem; color:#888;">▼</span></summary>' +
@@ -1076,11 +1104,13 @@ router.get('/admin/settings', isAdmin, async (req, res) => {
         '<details class="card" style="margin-bottom:15px; border-left:5px solid #f1c40f;">' +
         '  <summary style="font-size:1.2rem; font-weight:bold; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center;"><span>🎪 Hall Slot Booking Setup</span><span style="font-size:0.9rem; color:#888;">▼</span></summary>' +
         '  <div style="margin-top:15px;"><form action="/admin/hall-setup" method="POST"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input type="password" name="adminKey" placeholder="Current Admin Password (Required)" class="form-input" required><label style="color:#4b5563; font-size:0.9rem; display:block; margin-bottom:10px;">Select Active Booking Slots:</label>' +
-        '  <div style="display:flex; flex-wrap:wrap; gap:15px; margin-bottom:15px;">' +
-        '    <label style="cursor:pointer;"><input type="checkbox" name="slotsOpt" value="Morning (10 AM - 2 PM)" '+(c.partySlots.includes('Morning') ? 'checked' : '')+'> Morning (10 AM - 2 PM)</label>' +
-        '    <label style="cursor:pointer;"><input type="checkbox" name="slotsOpt" value="Afternoon (2 PM - 6 PM)" '+(c.partySlots.includes('Afternoon') ? 'checked' : '')+'> Afternoon (2 PM - 6 PM)</label>' +
-        '    <label style="cursor:pointer;"><input type="checkbox" name="slotsOpt" value="Evening (6 PM - 10 PM)" '+(c.partySlots.includes('Evening') ? 'checked' : '')+'> Evening (6 PM - 10 PM)</label>' +
-        '    <label style="cursor:pointer;"><input type="checkbox" name="slotsOpt" value="Night (10 PM - 2 AM)" '+(c.partySlots.includes('Night') ? 'checked' : '')+'> Night (10 PM - 2 AM)</label>' +
+        '  <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:15px;" id="slotsContainer"></div>' +
+        '  <input type="hidden" name="slotsOpt" id="slotsHidden" value="'+c.partySlots+'">' +
+        '  <div style="display:flex; gap:10px; align-items:center; margin-bottom:15px; background:#f9fafb; padding:10px; border-radius:8px;">' +
+        '    <div><label style="font-size:0.7rem; color:#666; display:block;">Start</label><input type="time" id="sTime" class="form-input" style="margin:0; padding:5px;"></div>' +
+        '    <div style="font-weight:bold;">TO</div>' +
+        '    <div><label style="font-size:0.7rem; color:#666; display:block;">End</label><input type="time" id="eTime" class="form-input" style="margin:0; padding:5px;"></div>' +
+        '    <button type="button" onclick="addSlot()" class="btn" style="background:#2ecc71; color:white; margin:auto 0 0 0; padding:6px 12px;">+ Add Slot</button>' +
         '  </div>' +
         '  <label style="color:#4b5563; font-size:0.9rem;">Hourly Rate (₹)</label><input type="number" name="rate" value="'+c.hallHourlyRate+'" class="form-input"><button class="btn" style="background:#f1c40f; color:#000;">Save Hall Setup</button></form></div>' +
         '</details>' +
@@ -1125,7 +1155,7 @@ router.get('/admin/settings', isAdmin, async (req, res) => {
         '  <summary style="font-size:1.2rem; font-weight:bold; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center;"><span>💀 Danger Zone Control</span><span style="font-size:0.9rem; color:#888;">▼</span></summary>' +
         '  <div style="margin-top:15px;"><form action="/admin/wipe" method="POST" onsubmit="return confirm(\'🚨 WARNING 1: Do you want to delete all reports?\') && confirm(\'💀 WARNING 2: THIS IS PERMANENT. Are you 100% sure?\');"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input type="password" name="key" placeholder="Admin Pass to Wipe" class="form-input" required><button class="btn-red" style="width:100%;">WIPE ALL RESOLVED DATA FOREVER</button></form></div>' +
         '</details>' +
-    '</div>' +
+    '</div>' + slotScript +
     '<style>' +
     'details summary::-webkit-details-marker { display: none; }' +
     'details[open] summary span:last-child { transform: rotate(180deg); }' +
@@ -1198,14 +1228,7 @@ router.post('/admin/toggles', isAdmin, async (req, res) => {
 router.post('/admin/hall-setup', isAdmin, async (req, res) => { 
     const a = await Admin.findOne({password:req.body.adminKey}); 
     if(a){ 
-        let slotsOpt = req.body.slotsOpt || [];
-        if (typeof slotsOpt === 'string') {
-            slotsOpt = [slotsOpt];
-        }
-        // Map elements to get the prefix part e.g. "Morning", "Afternoon", etc.
-        let parsedSlots = slotsOpt.map(s => s.split(' ')[0]).join(', ');
-        if (!parsedSlots) parsedSlots = 'Morning, Afternoon, Evening'; // fallback
-        
+        let parsedSlots = req.body.slotsOpt || '10:00 AM - 02:00 PM';
         await StoreSetting.findOneAndUpdate({appId:'karni_core'}, {partySlots: parsedSlots, hallHourlyRate: req.body.rate}); 
         res.redirect('/admin/settings');
     } else {
