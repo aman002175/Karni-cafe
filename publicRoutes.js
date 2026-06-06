@@ -741,6 +741,15 @@ router.get('/', checkActive, async (req, res) => {
     '  </a>' +
     '</div>' +
     '<style>@keyframes slideUp { from { bottom:-100px; opacity:0; } to { bottom:20px; opacity:1; } }</style>' +
+    '<script>' +
+    'let ptrStartY = 0; let ptrSpinner = document.createElement("div");' +
+    'ptrSpinner.innerHTML = \'<i class="fa-solid fa-rotate" style="font-size:24px; color:#4f46e5;"></i>\';' +
+    'ptrSpinner.style.cssText = "position:fixed; top:-50px; left:50%; transform:translateX(-50%); z-index:9999; transition:top 0.2s; background:white; padding:8px 10px; border-radius:50%; box-shadow:0 4px 6px rgba(0,0,0,0.1); display:flex; justify-content:center; align-items:center;";' +
+    'document.body.appendChild(ptrSpinner);' +
+    'window.addEventListener("touchstart", e => { if(window.scrollY === 0) ptrStartY = e.touches[0].clientY; }, {passive: true});' +
+    'window.addEventListener("touchmove", e => { if(ptrStartY > 0 && window.scrollY <= 0) { let d = e.touches[0].clientY - ptrStartY; if(d > 0 && d < 150) { ptrSpinner.style.transition = "none"; ptrSpinner.style.top = (d - 50) + "px"; ptrSpinner.children[0].style.transform = "rotate("+(d*3)+"deg)"; } } }, {passive: false});' +
+    'window.addEventListener("touchend", e => { if(ptrStartY > 0) { let d = e.changedTouches[0].clientY - ptrStartY; ptrSpinner.style.transition = "top 0.3s"; if(d > 80 && window.scrollY <= 0) { ptrSpinner.style.top = "20px"; ptrSpinner.innerHTML = \'<i class="fa-solid fa-spinner fa-spin" style="font-size:24px; color:#4f46e5;"></i>\'; setTimeout(() => location.reload(), 500); } else { ptrSpinner.style.top = "-50px"; } ptrStartY = 0; } });' +
+    '</script>' +
     '</body></html>');
 });
 
