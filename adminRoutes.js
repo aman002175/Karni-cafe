@@ -79,7 +79,15 @@ router.get('/admin/orders', isAdmin, async (req, res) => {
             return i.name + pFlag + ' x' + i.qty;
         }).join('<br>');
 
-        return '<div class="card"><div style="display:flex; justify-content:space-between; color:#6b7280; font-size:0.8rem;"><span>'+o.orderId+'</span></div><h3 style="margin:5px 0;">'+o.customerName+' ('+o.phone+')</h3><p style="margin:5px 0; color:#4b5563;">'+locUI+'</p><div style="background:#f3f4f6; padding:10px; border-radius:8px; margin-bottom:10px; color:#374151; border:1px solid #e5e7eb; line-height:1.6;">'+itemsHtml+'</div><div style="display:flex; justify-content:space-between; align-items:center;"><b style="color:#111827; font-size:1.2rem;">₹'+o.totalPrice+'</b><div style="display:flex; gap:10px;">' +
+        let billBreakdown = `<div style="font-size:0.75rem; color:#6b7280; text-align:right; margin-bottom:5px;">`;
+        if (o.baseTotal) billBreakdown += `Base: ₹${o.baseTotal} `;
+        if (o.deliveryCharge > 0) billBreakdown += `| Del: +₹${o.deliveryCharge} `;
+        if (o.discountAmt > 0) billBreakdown += `| Disc: -₹${o.discountAmt} `;
+        billBreakdown += `</div>`;
+
+        let sourceBadge = o.source === 'AI' ? `<span style="background:#8b5cf6; color:white; padding:2px 6px; border-radius:4px; font-size:0.7rem; font-weight:bold; margin-left:10px;">🤖 AI Order</span>` : '';
+
+        return '<div class="card"><div style="display:flex; justify-content:space-between; color:#6b7280; font-size:0.8rem;"><span>'+o.orderId+sourceBadge+'</span></div><h3 style="margin:5px 0;">'+o.customerName+' ('+o.phone+')</h3><p style="margin:5px 0; color:#4b5563;">'+locUI+'</p><div style="background:#f3f4f6; padding:10px; border-radius:8px; margin-bottom:10px; color:#374151; border:1px solid #e5e7eb; line-height:1.6;">'+itemsHtml+'</div>'+billBreakdown+'<div style="display:flex; justify-content:space-between; align-items:center;"><b style="color:#111827; font-size:1.2rem;">₹'+o.totalPrice+'</b><div style="display:flex; gap:10px;">' +
             '<form action="/admin/cancel/'+o._id+'" method="POST" id="cf-'+o._id+'" style="margin:0;">' +
                 '<input type="hidden" name="_csrf" value="'+req.csrfToken()+'">' +
                 '<input type="hidden" name="reason" id="cr-'+o._id+'">' +
@@ -367,11 +375,132 @@ router.post('/admin/add-banner', isAdmin, async (req, res) => { await new Banner
 router.post('/admin/del-banner/:id', isAdmin, async (req, res) => { await Banner.findByIdAndDelete(req.params.id); res.redirect('/admin/marketing'); });
 
 router.get('/admin/halls', isAdmin, async (req, res) => {
-    const requests = await HallBooking.find({status:'Pending'});
-    let html = requests.map(b => '<div class="card"><b>'+b.bookingId+'</b><br>'+b.customerName+' ('+b.phone+')<br>Slot: '+b.date+' '+b.slot+'<form action="/admin/hall-decide/'+b._id+'" method="POST" style="margin-top:10px;"><input type="hidden" name="_csrf" value="'+req.csrfToken()+'"><input name="msg" placeholder="Message to customer" class="form-input" required><div style="display:flex; gap:10px;"><button name="st" value="Approved" class="btn-green" style="flex:1;">Approve</button><button name="st" value="Rejected" class="btn-red" style="flex:1;">Reject</button></div></form><a href="https://wa.me/91'+b.phone+'?text=Your%20Hall%20Booking%20'+b.bookingId+'%20has%20been%20updated!" target="_blank" style="display:block; text-align:center; background:#25D366; color:#fff; padding:10px; border-radius:8px; text-decoration:none; margin-top:10px; font-weight:bold;">Message via WA</a></div>').join('');
-    res.send(head + nav + '<h2 style="padding:0 20px;">Hall Approvals</h2>' + (html || '<p style="padding:0 20px;">No requests.</p>') + '</body></html>');
+    const config = await StoreSetting.findOne({ appId: 'karni_core' });
+    const hourlyRate = config.hallHourlyRate || 500;
+    
+    const requests = await HallBooking.find({ status: { $in: ['Pending', 'Approved', 'Active'] } });
+    
+    let html = requests.map(b => {
+        let controls = '';
+        if (b.status === 'Pending') {
+            controls = `<form action="/admin/hall-decide/${b._id}" method="POST" style="margin-top:10px;"><input type="hidden" name="_csrf" value="${req.csrfToken()}"><input name="msg" placeholder="Message to customer" class="form-input" required><div style="display:flex; gap:10px;"><button name="st" value="Approved" class="btn-green" style="flex:1;">Approve</button><button name="st" value="Rejected" class="btn-red" style="flex:1;">Reject</button></div></form>`;
+        } else if (b.status === 'Approved') {
+            controls = `<form action="/admin/hall-start/${b._id}" method="POST" style="margin-top:10px;"><input type="hidden" name="_csrf" value="${req.csrfToken()}"><button class="btn-primary" style="width:100%; background:#8b5cf6;">🚀 Start Party (Timer)</button></form>`;
+        } else if (b.status === 'Active') {
+            let sTime = b.startTime.getTime();
+            let eTime = b.endTime.getTime();
+            controls = `<div style="background:#e0e7ff; padding:15px; border-radius:8px; margin-top:15px; border:1px solid #c7d2fe;">
+                <h4 style="margin:0 0 10px; color:#4338ca;">⏳ Live Timer</h4>
+                <div class="hall-timer" data-start="${sTime}" data-end="${eTime}" data-id="${b._id}" style="font-size:1.5rem; font-weight:bold; color:#111827; text-align:center; font-family:monospace; margin-bottom:10px;">00:00:00</div>
+                <div style="font-size:0.8rem; color:#4b5563; text-align:center; margin-bottom:15px;">Base Charge: ₹${b.baseCharge} | Extra: ₹${b.extraCharges}</div>
+                <div style="display:flex; gap:10px;">
+                    <button onclick="extendHall('${b._id}')" class="btn-green" style="flex:1; background:#f59e0b;">+ Extend Time</button>
+                    <form action="/admin/hall-end/${b._id}" method="POST" style="flex:1; margin:0;"><input type="hidden" name="_csrf" value="${req.csrfToken()}"><button class="btn-red" style="width:100%; background:#ef4444;">End Party</button></form>
+                </div>
+            </div>`;
+        }
+
+        return `<div class="card" style="border-left:5px solid ${b.status==='Active'?'#8b5cf6':(b.status==='Approved'?'#10b981':'#f59e0b')};">
+            <div style="display:flex; justify-content:space-between;"><b style="color:#4f46e5;">${b.bookingId}</b><span style="background:#f3f4f6; padding:2px 6px; border-radius:4px; font-size:0.7rem;">${b.status}</span></div>
+            <h3 style="margin:5px 0;">${b.customerName} (${b.phone})</h3>
+            <p style="margin:5px 0; color:#4b5563;">Slot: ${b.date} ${b.slot}</p>
+            ${controls}
+            <a href="https://wa.me/91${b.phone}?text=Your%20Hall%20Booking%20${b.bookingId}%20status%20is%20${b.status}" target="_blank" style="display:block; text-align:center; background:#25D366; color:#fff; padding:10px; border-radius:8px; text-decoration:none; margin-top:10px; font-weight:bold;">Message via WA</a>
+        </div>`;
+    }).join('');
+
+    let timerScript = `
+    <script>
+    setInterval(() => {
+        document.querySelectorAll('.hall-timer').forEach(el => {
+            let eTime = parseInt(el.getAttribute('data-end'));
+            let now = new Date().getTime();
+            let diff = eTime - now;
+            if (diff <= 0) {
+                el.innerHTML = "TIME UP!";
+                el.style.color = "#ef4444";
+                if(!el.dataset.alerted) {
+                    alert("Party Time is UP for a Hall Booking! Ask them to extend or end the party.");
+                    el.dataset.alerted = "true";
+                }
+            } else {
+                let h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                let m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                let s = Math.floor((diff % (1000 * 60)) / 1000);
+                el.innerHTML = (h<10?"0"+h:h) + ":" + (m<10?"0"+m:m) + ":" + (s<10?"0"+s:s);
+            }
+        });
+    }, 1000);
+
+    function extendHall(id) {
+        let mins = prompt("How many EXTRA minutes to extend? (Hourly Rate: ₹${hourlyRate})\\n(e.g., 30 or 60)");
+        if(mins && !isNaN(mins) && parseInt(mins) > 0) {
+            let form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '/admin/hall-extend/'+id;
+            let csrf = document.createElement('input'); csrf.type = 'hidden'; csrf.name = '_csrf'; csrf.value = '${req.csrfToken()}';
+            let mInp = document.createElement('input'); mInp.type = 'hidden'; mInp.name = 'mins'; mInp.value = mins;
+            form.appendChild(csrf); form.appendChild(mInp);
+            document.body.appendChild(form);
+            form.submit();
+        }
+    }
+    </script>
+    `;
+
+    res.send(head + nav + '<h2 style="padding:0 20px;">Live Hall Approvals & Timers</h2><div style="padding:0 20px;">' + (html || '<p>No active/pending requests.</p>') + '</div>' + timerScript + '</body></html>');
 });
+
 router.post('/admin/hall-decide/:id', isAdmin, async (req, res) => { const b = await HallBooking.findByIdAndUpdate(req.params.id, {status:req.body.st, adminMessage:req.body.msg}); sendPushNotification("🎪 Hall Booking Status", "Your booking is " + req.body.st, "customer", b.phone); res.redirect('/admin/halls'); });
+
+router.post('/admin/hall-start/:id', isAdmin, async (req, res) => {
+    const config = await StoreSetting.findOne({ appId: 'karni_core' });
+    const hourlyRate = config.hallHourlyRate || 500;
+    
+    let now = new Date();
+    let endTime = new Date(now.getTime() + 60 * 60 * 1000); // 1 hour base
+    await HallBooking.findByIdAndUpdate(req.params.id, {
+        status: 'Active',
+        startTime: now,
+        endTime: endTime,
+        baseCharge: hourlyRate,
+        extraCharges: 0,
+        extraTimeMinutes: 0
+    });
+    res.redirect('/admin/halls');
+});
+
+router.post('/admin/hall-extend/:id', isAdmin, async (req, res) => {
+    const config = await StoreSetting.findOne({ appId: 'karni_core' });
+    const hourlyRate = config.hallHourlyRate || 500;
+    let mins = parseInt(req.body.mins) || 0;
+    
+    if (mins > 0) {
+        const b = await HallBooking.findById(req.params.id);
+        if(b) {
+            let newEnd = new Date(b.endTime.getTime() + mins * 60 * 1000);
+            let extraCost = Math.round((mins / 60) * hourlyRate);
+            b.endTime = newEnd;
+            b.extraTimeMinutes += mins;
+            b.extraCharges += extraCost;
+            await b.save();
+        }
+    }
+    res.redirect('/admin/halls');
+});
+
+router.post('/admin/hall-end/:id', isAdmin, async (req, res) => {
+    const b = await HallBooking.findById(req.params.id);
+    if(b) {
+        b.status = 'Completed';
+        await b.save();
+        
+        let totalBill = b.baseCharge + b.extraCharges;
+        // Optionally, we could create an 'Order' document here for accounting, but keeping it simple.
+        sendPushNotification("🎪 Party Completed!", "Your final hall bill is ₹" + totalBill, "customer", b.phone);
+    }
+    res.redirect('/admin/halls');
+});
 
 router.get('/admin/disputes', isAdmin, async (req, res) => {
     const disputes = await Order.find({ disputeStatus: { $ne: 'None' }, disputeReason: { $exists: true, $ne: '' } }).sort({ date: -1 });

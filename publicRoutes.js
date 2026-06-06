@@ -815,6 +815,12 @@ router.get('/account', async (req, res) => {
     }
     const orders = ordersQuery;
     
+    let totalLifetimeSpend = 0;
+    if (user.phone) {
+        const allUserOrders = await Order.find({ phone: user.phone });
+        totalLifetimeSpend = allUserOrders.reduce((sum, o) => sum + o.totalPrice, 0);
+    }
+    
     let promoCard = '';
     if (user.specialPromoCode) {
         promoCard = `
@@ -925,7 +931,10 @@ router.get('/account', async (req, res) => {
         <div class="card" style="border-left: 4px solid #4f46e5;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
                 <h2 style="color:#111827; margin:0; font-size:1.8rem; font-weight:700;">Profile Details</h2>
-                <span style="background:#4f46e5; color:#ffffff; font-weight:bold; padding:4px 12px; border-radius:20px; font-size:0.9rem;">🪙 ${user.coins || 0} Coins</span>
+                <div style="text-align:right;">
+                    <span style="background:#4f46e5; color:#ffffff; font-weight:bold; padding:4px 12px; border-radius:20px; font-size:0.9rem;">🪙 ${user.coins || 0} Coins</span>
+                    <div style="margin-top:5px; font-size:0.8rem; color:#4b5563; font-weight:600;">Total Spend: ₹${totalLifetimeSpend}</div>
+                </div>
             </div>
             <form action="/api/update-profile" method="POST">
                 <input type="hidden" name="_csrf" value="${req.csrfToken()}">
@@ -1532,10 +1541,13 @@ router.post('/submit-order', async (req, res) => {
         }
 
         let finalAmt = actualBaseTotal;
+        let deliveryChargeApplied = 0;
+        let discountApplied = 0;
         
         // Add Delivery Charge if applicable
         if (req.body.type === 'Delivery' && finalAmt < (config.freeDeliveryThreshold || 0)) {
-            finalAmt += (config.deliveryCharge || 0);
+            deliveryChargeApplied = (config.deliveryCharge || 0);
+            finalAmt += deliveryChargeApplied;
         }
 
         // Apply Promo code logic
@@ -1551,13 +1563,17 @@ router.post('/submit-order', async (req, res) => {
 
             if (config.couponCode === codeUsed) {
                 if (actualBaseTotal >= config.minOrderValue) {
+                    discountApplied += config.couponDiscount;
                     finalAmt -= config.couponDiscount;
                     validCouponApplied = true;
                 }
             } else if (config.aiPromoActive && config.aiPromoCode === codeUsed) {
                 if (config.aiPromoUsageLimit === 0 || config.aiPromoUsageCount < config.aiPromoUsageLimit) {
                     if (actualBaseTotal >= config.aiPromoMinOrder) {
-                        if (config.aiPromoDiscountAmt) finalAmt -= config.aiPromoDiscountAmt;
+                        if (config.aiPromoDiscountAmt) {
+                            discountApplied += config.aiPromoDiscountAmt;
+                            finalAmt -= config.aiPromoDiscountAmt;
+                        }
                         if (config.aiPromoFreeItem) items.push({ name: "🎁 FREE " + config.aiPromoFreeItem, price: 0, qty: 1 });
                         await StoreSetting.updateOne({appId:'karni_core'}, { $inc: { aiPromoUsageCount: 1 } });
                         validCouponApplied = true;
@@ -1565,6 +1581,7 @@ router.post('/submit-order', async (req, res) => {
                 }
             } else if (config.loyalCouponCode === codeUsed && req.body.phone) {
                 if(existing && existing.totalOrders >= config.loyaltyThreshold) {
+                    discountApplied += config.loyalCouponDiscount;
                     finalAmt -= config.loyalCouponDiscount;
                     validCouponApplied = true;
                 }
@@ -1613,7 +1630,20 @@ router.post('/submit-order', async (req, res) => {
             finalLoc = 'Table ' + finalLoc;
         }
         
-        await new Order({ orderId: oId, customerName: req.body.name, phone: req.body.phone, tableNo: finalLoc, orderType: req.body.type, paymentMethod: req.body.pay, items, totalPrice: finalAmt }).save();
+        await new Order({ 
+            orderId: oId, 
+            customerName: req.body.name, 
+            phone: req.body.phone, 
+            tableNo: finalLoc, 
+            orderType: req.body.type, 
+            paymentMethod: req.body.pay, 
+            items, 
+            baseTotal: actualBaseTotal,
+            discountAmt: discountApplied,
+            deliveryCharge: deliveryChargeApplied,
+            totalPrice: finalAmt,
+            source: 'Manual'
+        }).save();
         sendPushNotification("🍔 New Order!", "ID: " + oId + " received.", "admin");
         res.send('<html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"); body{background:#f9fafb; color:#111827; font-family:"Poppins", sans-serif; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; padding:20px; box-sizing:border-box;} .card{background:#ffffff; padding:40px; border-radius:12px; border:1px solid #e5e7eb; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05); text-align:center; max-width:450px; width:100%;} h2{margin-top:0; color:#10b981;} p{color:#4b5563; line-height:1.5; margin-bottom:20px;} .btn{background:#4f46e5; color:#fff; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:600; display:inline-block; transition:0.2s;} .btn:hover{background:#3730a3;}</style></head><body><div class="card"><h2>Order Placed! ✅</h2><p>Your Order ID is</p><h1 style="color:#111827; margin:10px 0; font-family:\'Bebas Neue\', sans-serif; font-size:3rem; letter-spacing:1px;">' + oId + '</h1><p>Use this ID to track your order status in the app.</p><a href="/" class="btn">⬅ Back to Home</a></div></body></html>');
     } catch(err) {

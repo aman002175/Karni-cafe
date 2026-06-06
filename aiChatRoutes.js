@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { GoogleGenAI } = require('@google/genai');
-const { StoreSetting, MenuItem } = require('./database');
+const { StoreSetting, MenuItem, Customer, Order } = require('./database');
 
 const { generateContentWithFallback } = require('./aiRouter');
 
@@ -37,6 +37,24 @@ router.post('/api/ai-chat', async (req, res) => {
         if (config.aiPromoActive && config.aiPromoCode) promos += `- Secret AI Promo: ${config.aiPromoCode} (₹${config.aiPromoDiscount} OFF)\n`;
         if (config.loyalCouponCode) promos += `- VIP Coupon: ${config.loyalCouponCode} (₹${config.loyalCouponDiscount} OFF for VIPs)\n`;
 
+        let userContextStr = "The user is not logged in. You cannot see their history.";
+        if (req.user) {
+            const userOrders = await Order.find({ phone: req.user.phone }).sort({ date: -1 }).limit(10);
+            let totalSpend = userOrders.reduce((sum, o) => sum + o.totalPrice, 0);
+            let liveOrders = userOrders.filter(o => o.workflow !== 'Resolved' && !o.isCancelled);
+            
+            userContextStr = `User is logged in!\nName: ${req.user.name}\nPhone: ${req.user.phone}\nTotal Coins: ${req.user.coins}\nTotal Lifetime Orders: ${req.user.totalOrders}\nTotal Lifetime Spend: ₹${totalSpend}\n`;
+            if (userOrders.length > 0) {
+                userContextStr += `Last Order Amount: ₹${userOrders[0].totalPrice}\n`;
+            }
+            if (liveOrders.length > 0) {
+                userContextStr += `Live Orders: ${liveOrders.map(o => o.orderId + ' (' + o.trackingStatus + ')').join(', ')}\n`;
+            } else {
+                userContextStr += `Live Orders: None currently active.\n`;
+            }
+            userContextStr += `If the user asks about their history, spending, or live orders, use this data to assist them!`;
+        }
+
 const systemInstruction = `You are Karni Cafe AI Assistant.
 Speak politely in Hinglish (Hindi + English). Be enthusiastic and concise.
 NOTE: Pay close attention to the [Category] tags in the menu. Do not confuse drink names (like "Slice") with food (like pizza slice).
@@ -47,15 +65,19 @@ ${menuText}
 Active Promo Codes (Suggest these to customers to make them happy!):
 ${promos || "No active promos right now."}
 
+User Context Data:
+${userContextStr}
+
 The user's current cart is:
 ${JSON.stringify(req.body.cart || {})}
 
 YOUR REQUIRED RESPONSE FORMAT (Pure JSON ONLY):
 {
-  "reply": "Your conversational reply.",
+  "reply": "Your conversational reply. If you placed a direct order, confirm it here.",
   "cartUpdates": { "Item Base Name (Size if any)": { "name": "Item Base Name", "qty": 1, "price": 100, "size": "S" } },
   "triggerCheckout": false,
-  "customerData": { "name": "", "phone": "", "type": "Dine-in or Delivery", "address": "" }
+  "placeDirectOrder": false,
+  "customerData": { "name": "", "phone": "", "type": "Dine-in or Delivery", "loc": "Table Number or Delivery Address" }
 }
 
 Rules for cartUpdates:
@@ -63,15 +85,98 @@ Rules for cartUpdates:
 - Size format MUST exactly match the initials: (S), (M), (L). DO NOT use (Small) or (Medium). Example: "Mountain Dew (S)".
 - If the cart is not changing, just echo back their current cart.
 
-Checkout Rules:
-- Before setting "triggerCheckout" to true, you MUST ask the user for their Name, WhatsApp Number, and Order Type (Dine-in Table Number OR Delivery Address).
-- Once they provide these details, say "Perfect, I am placing your order!" and set "triggerCheckout": true.`;
+Checkout & Ordering Rules:
+- "triggerCheckout": true will just open the manual checkout UI for the user.
+- "placeDirectOrder": true will silently place the order in the background for them! 
+- IF you want to use "placeDirectOrder": true, you MUST ensure you have their Name, WhatsApp Number (phone), Order Type (Dine-in/Delivery), and Location (Table No or Address) filled accurately in "customerData".
+- If the user is logged in (check User Context Data), you already know their Name and Phone! Just ask them if it's for Dine-in or Delivery, and what table/address.
+- If they ask you to place the order, and you have the data, set "placeDirectOrder": true.
+`;
 
         // Multi-LLM Call (JSON format = true)
         let responseText = await generateContentWithFallback(req.body.messages, systemInstruction, true, config);
 
         responseText = responseText.replace(/```json/g, '').replace(/```/g, '').trim();
-        res.json(JSON.parse(responseText));
+        let parsedData = JSON.parse(responseText);
+
+        // Intercept DIRECT AI ORDER PLACEMENT
+        if (parsedData.placeDirectOrder === true && parsedData.customerData && parsedData.customerData.name && parsedData.customerData.phone && parsedData.customerData.loc) {
+            try {
+                // Parse AI cart updates into actual items array
+                let cartData = parsedData.cartUpdates || {};
+                let items = [];
+                let actualBaseTotal = 0;
+                const menuMap = new Map();
+                menuItems.forEach(i => { if (i.name) menuMap.set(i.name.trim().toLowerCase(), i); });
+
+                for (let k in cartData) {
+                    let item = cartData[k];
+                    if (!item || !item.name || typeof item.qty !== 'number' || item.qty <= 0) continue;
+                    
+                    let itemName = item.name;
+                    let size = 'Regular';
+                    if (item.size === 'S' || itemName.endsWith(' (S)')) { size = 'Small'; itemName = itemName.replace(' (S)', ''); }
+                    else if (item.size === 'M' || itemName.endsWith(' (M)')) { size = 'Medium'; itemName = itemName.replace(' (M)', ''); }
+                    else if (item.size === 'L' || itemName.endsWith(' (L)')) { size = 'Large'; itemName = itemName.replace(' (L)', ''); }
+                    
+                    let lookupName = itemName.trim().toLowerCase();
+                    const dbItem = menuMap.get(lookupName);
+                    if (dbItem) {
+                        let correctPrice = dbItem.price;
+                        if (size === 'Small' && dbItem.priceS) correctPrice = dbItem.priceS;
+                        if (size === 'Medium' && dbItem.priceM) correctPrice = dbItem.priceM;
+                        actualBaseTotal += correctPrice * item.qty;
+                        items.push({ name: item.name, price: correctPrice, qty: item.qty });
+                    }
+                }
+
+                if (items.length > 0) {
+                    let finalAmt = actualBaseTotal;
+                    let delCharge = 0;
+                    if (parsedData.customerData.type === 'Delivery' && finalAmt < (config.freeDeliveryThreshold || 0)) {
+                        delCharge = (config.deliveryCharge || 0);
+                        finalAmt += delCharge;
+                    }
+                    const oId = 'ORD-' + Math.random().toString(36).substring(2,8).toUpperCase();
+                    
+                    let finalLoc = parsedData.customerData.loc;
+                    if (parsedData.customerData.type !== 'Delivery' && finalLoc && !finalLoc.toLowerCase().includes('table')) {
+                        finalLoc = 'Table ' + finalLoc;
+                    }
+
+                    await new Order({ 
+                        orderId: oId, 
+                        customerName: parsedData.customerData.name, 
+                        phone: parsedData.customerData.phone, 
+                        tableNo: finalLoc, 
+                        orderType: parsedData.customerData.type === 'Delivery' ? 'Delivery' : 'Cafe', 
+                        paymentMethod: 'Cash', // AI orders default to Cash/Counter payment
+                        items, 
+                        baseTotal: actualBaseTotal,
+                        deliveryCharge: delCharge,
+                        discountAmt: 0,
+                        totalPrice: finalAmt,
+                        source: 'AI'
+                    }).save();
+
+                    // Update user orders count if existing
+                    const existing = await Customer.findOne({phone: parsedData.customerData.phone});
+                    if (existing) {
+                        existing.totalOrders += 1;
+                        await existing.save();
+                    }
+
+                    parsedData.reply += `\n\n✅ Your order has been placed successfully by AI!\n**Tracking ID:** ${oId}\nYou can track it from the Track Order page!`;
+                    // Clear the cart on frontend
+                    parsedData.cartUpdates = {};
+                }
+            } catch (err) {
+                console.error("AI Direct Order Error:", err);
+                parsedData.reply += "\n\n⚠️ Tried to place order, but encountered an error. Please use manual checkout.";
+            }
+        }
+
+        res.json(parsedData);
     } catch (e) {
         console.error("AI Chat Error:", e);
         res.status(500).json({ error: "AI Error: " + (e.message || "Unknown error") });
