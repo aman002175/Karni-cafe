@@ -82,7 +82,7 @@ async function callOpenRouter(messages, systemInstruction, apiKey, isJsonFormat)
     };
     if (isJsonFormat) body.response_format = { type: "json_object" };
 
-    const res = await fetch(url, {
+    let res = await fetch(url, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
@@ -93,6 +93,22 @@ async function callOpenRouter(messages, systemInstruction, apiKey, isJsonFormat)
         body: JSON.stringify(body)
     });
     
+    // Fallback to a free model if OpenRouter account has no credits
+    if (res.status === 402) {
+        console.log("[AI Router] OpenRouter 402 Error (No credits). Falling back to free model...");
+        body.model = "google/gemini-2.5-flash:free"; // Use a free tier model
+        res = await fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${apiKey}`,
+                "HTTP-Referer": "https://karni-cafe.onrender.com", 
+                "X-Title": "Karni Cafe AI"
+            },
+            body: JSON.stringify(body)
+        });
+    }
+
     if (!res.ok) throw new Error(`OpenRouter API Error: ${res.status} ${await res.text()}`);
     const data = await res.json();
     return data.choices[0].message.content;
