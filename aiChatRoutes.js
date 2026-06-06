@@ -41,14 +41,12 @@ router.post('/api/ai-chat', async (req, res) => {
         if (req.user) {
             const userOrders = await Order.find({ phone: req.user.phone }).sort({ date: -1 }).limit(10);
             let totalSpend = userOrders.reduce((sum, o) => sum + o.totalPrice, 0);
-            let liveOrders = userOrders.filter(o => o.workflow !== 'Resolved' && !o.isCancelled);
-            
             userContextStr = `User is logged in!\nName: ${req.user.name}\nPhone: ${req.user.phone}\nTotal Coins: ${req.user.coins}\nTotal Lifetime Orders: ${req.user.totalOrders}\nTotal Lifetime Spend: ₹${totalSpend}\n`;
             if (userOrders.length > 0) {
-                userContextStr += `Last Order Amount: ₹${userOrders[0].totalPrice}\n`;
-            }
-            if (liveOrders.length > 0) {
-                userContextStr += `Live Orders: ${liveOrders.map(o => o.orderId + ' (' + o.trackingStatus + ')').join(', ')}\n`;
+                userContextStr += `Recent Orders Status (VERY IMPORTANT FOR TRACKING):\n`;
+                userOrders.slice(0, 5).forEach(o => {
+                    userContextStr += `- ${o.orderId}: ${o.trackingStatus} (Type: ${o.orderType}, Total: ₹${o.totalPrice})\n`;
+                });
             } else {
                 userContextStr += `Live Orders: None currently active.\n`;
             }
