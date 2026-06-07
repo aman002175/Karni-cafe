@@ -90,6 +90,7 @@ Checkout & Ordering Rules:
 - IF you want to use "placeDirectOrder": true, you MUST ensure you have their Name, WhatsApp Number (phone), Order Type (Dine-in/Delivery), and Location (Table No or Address) filled accurately in "customerData".
 - If the user is logged in (check User Context Data), you already know their Name, Phone, and Saved Address! If their Saved Address is available, ask if they want delivery to that address. Do not ask for details you already have.
 - If they ask you to place the order, and you have the data, set "placeDirectOrder": true.
+- CRITICAL: DO NOT generate or invent a tracking ID yourself! Just say "I have placed your order." The system will automatically append the real Tracking ID to your message.
 `;
 
         // Multi-LLM Call (JSON format = true)
@@ -99,80 +100,98 @@ Checkout & Ordering Rules:
         let parsedData = JSON.parse(responseText);
 
         // Intercept DIRECT AI ORDER PLACEMENT
-        if (parsedData.placeDirectOrder === true && parsedData.customerData && parsedData.customerData.name && parsedData.customerData.phone && parsedData.customerData.loc) {
-            try {
-                // Parse AI cart updates into actual items array
-                let cartData = parsedData.cartUpdates || {};
-                let items = [];
-                let actualBaseTotal = 0;
-                const menuMap = new Map();
-                menuItems.forEach(i => { if (i.name) menuMap.set(i.name.trim().toLowerCase(), i); });
+        if (parsedData.placeDirectOrder === true) {
+            let cust = parsedData.customerData || {};
+            // Auto-fill from logged in user if AI missed it
+            if (req.user) {
+                if (!cust.name) cust.name = req.user.name;
+                if (!cust.phone) cust.phone = req.user.phone;
+                if (!cust.loc && cust.type === 'Delivery') cust.loc = req.user.manualAddress || req.user.savedAddress;
+            }
 
-                for (let k in cartData) {
-                    let item = cartData[k];
-                    if (!item || !item.name || typeof item.qty !== 'number' || item.qty <= 0) continue;
+            if (!cust.name || !cust.phone || !cust.loc) {
+                parsedData.reply += "\n\n⚠️ Could not place order: Missing some details (Name, Phone, or Location/Table). Please provide them.";
+                parsedData.placeDirectOrder = false;
+            } else {
+                try {
+                    // Clean phone number (extract digits, ensure 10 digits if possible)
+                    let cleanPhone = cust.phone.replace(/\D/g, '');
+                    if (cleanPhone.length > 10) cleanPhone = cleanPhone.slice(-10);
+                    if (cleanPhone.length < 10) cleanPhone = cleanPhone.padStart(10, '0'); // Fallback to avoid schema crash
                     
-                    let itemName = item.name;
-                    let size = 'Regular';
-                    if (item.size === 'S' || itemName.endsWith(' (S)')) { size = 'Small'; itemName = itemName.replace(' (S)', ''); }
-                    else if (item.size === 'M' || itemName.endsWith(' (M)')) { size = 'Medium'; itemName = itemName.replace(' (M)', ''); }
-                    else if (item.size === 'L' || itemName.endsWith(' (L)')) { size = 'Large'; itemName = itemName.replace(' (L)', ''); }
-                    
-                    let lookupName = itemName.trim().toLowerCase();
-                    const dbItem = menuMap.get(lookupName);
-                    if (dbItem) {
-                        let correctPrice = dbItem.price;
-                        if (size === 'Small' && dbItem.priceS) correctPrice = dbItem.priceS;
-                        if (size === 'Medium' && dbItem.priceM) correctPrice = dbItem.priceM;
-                        actualBaseTotal += correctPrice * item.qty;
-                        items.push({ name: item.name, price: correctPrice, qty: item.qty });
+                    let cartData = parsedData.cartUpdates || {};
+                    let items = [];
+                    let actualBaseTotal = 0;
+                    const menuMap = new Map();
+                    menuItems.forEach(i => { if (i.name) menuMap.set(i.name.trim().toLowerCase(), i); });
+
+                    for (let k in cartData) {
+                        let item = cartData[k];
+                        if (!item || !item.name || typeof item.qty !== 'number' || item.qty <= 0) continue;
+                        
+                        let itemName = item.name;
+                        let size = 'Regular';
+                        if (item.size === 'S' || itemName.endsWith(' (S)')) { size = 'Small'; itemName = itemName.replace(' (S)', ''); }
+                        else if (item.size === 'M' || itemName.endsWith(' (M)')) { size = 'Medium'; itemName = itemName.replace(' (M)', ''); }
+                        else if (item.size === 'L' || itemName.endsWith(' (L)')) { size = 'Large'; itemName = itemName.replace(' (L)', ''); }
+                        
+                        let lookupName = itemName.trim().toLowerCase();
+                        const dbItem = menuMap.get(lookupName);
+                        if (dbItem) {
+                            let correctPrice = dbItem.price;
+                            if (size === 'Small' && dbItem.priceS) correctPrice = dbItem.priceS;
+                            if (size === 'Medium' && dbItem.priceM) correctPrice = dbItem.priceM;
+                            actualBaseTotal += correctPrice * item.qty;
+                            items.push({ name: item.name, price: correctPrice, qty: item.qty });
+                        }
                     }
+
+                    if (items.length > 0) {
+                        let finalAmt = actualBaseTotal;
+                        let delCharge = 0;
+                        let isDelivery = cust.type && cust.type.toLowerCase().includes('delivery');
+                        if (isDelivery && finalAmt < (config.freeDeliveryThreshold || 0)) {
+                            delCharge = (config.deliveryCharge || 0);
+                            finalAmt += delCharge;
+                        }
+                        const oId = 'ORD-' + Math.random().toString(36).substring(2,8).toUpperCase();
+                        
+                        let finalLoc = cust.loc;
+                        if (!isDelivery && finalLoc && !finalLoc.toLowerCase().includes('table')) {
+                            finalLoc = 'Table ' + finalLoc;
+                        }
+
+                        await new Order({ 
+                            orderId: oId, 
+                            customerName: cust.name, 
+                            phone: cleanPhone, 
+                            tableNo: finalLoc, 
+                            orderType: isDelivery ? 'Delivery' : 'Cafe', 
+                            paymentMethod: 'Cash', // AI orders default to Cash/Counter payment
+                            items, 
+                            baseTotal: actualBaseTotal,
+                            deliveryCharge: delCharge,
+                            discountAmt: 0,
+                            totalPrice: finalAmt,
+                            source: 'AI'
+                        }).save();
+
+                        // Update user orders count if existing
+                        const existing = await Customer.findOne({phone: cleanPhone});
+                        if (existing) {
+                            existing.totalOrders += 1;
+                            await existing.save();
+                        }
+
+                        parsedData.reply += `\n\n✅ Your order has been placed successfully by AI!\n**Tracking ID:** ${oId}\nYou can track it from the Track Order page!`;
+                        parsedData.cartUpdates = {};
+                    } else {
+                        parsedData.reply += "\n\n⚠️ Could not place order: Cart is empty or items are invalid.";
+                    }
+                } catch (err) {
+                    console.error("AI Direct Order Error:", err);
+                    parsedData.reply += "\n\n⚠️ Tried to place order, but encountered an error. Please use manual checkout.";
                 }
-
-                if (items.length > 0) {
-                    let finalAmt = actualBaseTotal;
-                    let delCharge = 0;
-                    let isDelivery = parsedData.customerData.type && parsedData.customerData.type.toLowerCase().includes('delivery');
-                    if (isDelivery && finalAmt < (config.freeDeliveryThreshold || 0)) {
-                        delCharge = (config.deliveryCharge || 0);
-                        finalAmt += delCharge;
-                    }
-                    const oId = 'ORD-' + Math.random().toString(36).substring(2,8).toUpperCase();
-                    
-                    let finalLoc = parsedData.customerData.loc;
-                    if (!isDelivery && finalLoc && !finalLoc.toLowerCase().includes('table')) {
-                        finalLoc = 'Table ' + finalLoc;
-                    }
-
-                    await new Order({ 
-                        orderId: oId, 
-                        customerName: parsedData.customerData.name, 
-                        phone: parsedData.customerData.phone, 
-                        tableNo: finalLoc, 
-                        orderType: isDelivery ? 'Delivery' : 'Cafe', 
-                        paymentMethod: 'Cash', // AI orders default to Cash/Counter payment
-                        items, 
-                        baseTotal: actualBaseTotal,
-                        deliveryCharge: delCharge,
-                        discountAmt: 0,
-                        totalPrice: finalAmt,
-                        source: 'AI'
-                    }).save();
-
-                    // Update user orders count if existing
-                    const existing = await Customer.findOne({phone: parsedData.customerData.phone});
-                    if (existing) {
-                        existing.totalOrders += 1;
-                        await existing.save();
-                    }
-
-                    parsedData.reply += `\n\n✅ Your order has been placed successfully by AI!\n**Tracking ID:** ${oId}\nYou can track it from the Track Order page!`;
-                    // Clear the cart on frontend
-                    parsedData.cartUpdates = {};
-                }
-            } catch (err) {
-                console.error("AI Direct Order Error:", err);
-                parsedData.reply += "\n\n⚠️ Tried to place order, but encountered an error. Please use manual checkout.";
             }
         }
 
