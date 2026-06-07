@@ -39,19 +39,20 @@ router.post('/api/ai-chat', async (req, res) => {
 
         let userContextStr = "The user is not logged in. You cannot see their history.";
         if (req.user) {
-            const userOrders = await Order.find({ phone: req.user.phone }).sort({ date: -1 }).limit(10);
-            let totalSpend = userOrders.reduce((sum, o) => sum + o.totalPrice, 0);
+            const allOrders = await Order.find({ phone: req.user.phone }).sort({ date: -1 });
+            let totalSpend = allOrders.reduce((sum, o) => sum + o.totalPrice, 0);
             userContextStr = `User is logged in!\nName: ${req.user.name}\nPhone: ${req.user.phone}\nSaved Address: ${req.user.manualAddress || req.user.savedAddress || 'None'}\nTotal Coins: ${req.user.coins}\nTotal Lifetime Orders: ${req.user.totalOrders}\nTotal Lifetime Spend: ₹${totalSpend}\n`;
-            if (userOrders.length > 0) {
-                userContextStr += `Recent Orders Status (VERY IMPORTANT FOR TRACKING):\n`;
-                userOrders.slice(0, 5).forEach(o => {
+            if (allOrders.length > 0) {
+                userContextStr += `Recent Orders Status (VERY IMPORTANT FOR TRACKING AND ITEM DETAILS):\n`;
+                allOrders.slice(0, 5).forEach(o => {
                     let cancelText = (o.trackingStatus === 'Cancelled' && o.cancelReason) ? ` (Reason: ${o.cancelReason})` : '';
-                    userContextStr += `- ${o.orderId}: ${o.trackingStatus}${cancelText} (Type: ${o.orderType}, Total: ₹${o.totalPrice})\n`;
+                    let itemDetails = (o.items && o.items.length > 0) ? o.items.map(i => `${i.qty}x ${i.name}`).join(', ') : 'Unknown items';
+                    userContextStr += `- ${o.orderId}: ${o.trackingStatus}${cancelText} | Items: [${itemDetails}] | Type: ${o.orderType} | Total: ₹${o.totalPrice}\n`;
                 });
             } else {
                 userContextStr += `Live Orders: None currently active.\n`;
             }
-            userContextStr += `If the user asks about their history, spending, live orders, or cancel reasons, use this data to assist them!`;
+            userContextStr += `If the user asks about their history, spending, live orders, cancel reasons, or what items they ordered, use this data to assist them!`;
         }
 
 const systemInstruction = `You are Karni Cafe AI Assistant.
