@@ -76,42 +76,54 @@ async function callKimi(messages, systemInstruction, apiKey, isJsonFormat) {
 
 async function callOpenRouter(messages, systemInstruction, apiKey, isJsonFormat) {
     const url = "https://openrouter.ai/api/v1/chat/completions";
-    const body = {
-        model: process.env.OPENROUTER_MODEL || "deepseek/deepseek-chat", // Default to DeepSeek via OpenRouter
-        messages: convertToOpenAI(systemInstruction, messages)
-    };
-    if (isJsonFormat) body.response_format = { type: "json_object" };
+    const openaiMessages = convertToOpenAI(systemInstruction, messages);
 
-    let res = await fetch(url, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${apiKey}`,
-            "HTTP-Referer": "https://karni-cafe.onrender.com", 
-            "X-Title": "Karni Cafe AI"
-        },
-        body: JSON.stringify(body)
-    });
-    
-    // Fallback to a free model if OpenRouter account has no credits
-    if (res.status === 402) {
-        console.log("[AI Router] OpenRouter 402 Error (No credits). Falling back to free model...");
-        body.model = "openrouter/free"; // Auto-routes to a free model
-        res = await fetch(url, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${apiKey}`,
-                "HTTP-Referer": "https://karni-cafe.onrender.com", 
-                "X-Title": "Karni Cafe AI"
-            },
-            body: JSON.stringify(body)
-        });
+    const fallbackModels = [
+        process.env.OPENROUTER_MODEL || "deepseek/deepseek-chat",
+        "google/gemini-2.0-pro-exp-02-05:free",
+        "meta-llama/llama-3.3-70b-instruct:free",
+        "nvidia/llama-3.1-nemotron-70b-instruct:free",
+        "qwen/qwen-2.5-coder-32b-instruct:free",
+        "openrouter/free"
+    ];
+
+    let lastErrorMsg = "";
+
+    for (let model of fallbackModels) {
+        let body = { model: model, messages: openaiMessages };
+        if (isJsonFormat) body.response_format = { type: "json_object" };
+
+        try {
+            let res = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${apiKey}`,
+                    "HTTP-Referer": "https://karni-cafe.onrender.com", 
+                    "X-Title": "Karni Cafe AI"
+                },
+                body: JSON.stringify(body)
+            });
+
+            let text = await res.text();
+            
+            if (res.ok) {
+                let data = JSON.parse(text);
+                if (data.error) throw new Error(JSON.stringify(data.error));
+                if (data.choices && data.choices.length > 0) {
+                    return data.choices[0].message.content;
+                }
+            } else {
+                lastErrorMsg = `Status ${res.status} - ${text}`;
+                console.log(`[AI Router] OpenRouter Model ${model} failed: ${res.status}`);
+            }
+        } catch (err) {
+            lastErrorMsg = err.message;
+            console.log(`[AI Router] OpenRouter Model ${model} error:`, err.message);
+        }
     }
 
-    if (!res.ok) throw new Error(`OpenRouter API Error: ${res.status} ${await res.text()}`);
-    const data = await res.json();
-    return data.choices[0].message.content;
+    throw new Error(`OpenRouter API Error: All fallback models failed. Last Error: ${lastErrorMsg}`);
 }
 
 async function callGemini(messages, systemInstruction, apiKey, isJsonFormat) {
