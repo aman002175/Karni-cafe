@@ -96,7 +96,7 @@ async function callOpenRouter(messages, systemInstruction, apiKey, isJsonFormat)
     // Fallback to a free model if OpenRouter account has no credits
     if (res.status === 402) {
         console.log("[AI Router] OpenRouter 402 Error (No credits). Falling back to free model...");
-        body.model = "google/gemini-2.5-flash:free"; // Use a free tier model
+        body.model = "google/gemini-2.0-flash-exp:free"; // Use a free tier model
         res = await fetch(url, {
             method: "POST",
             headers: {
