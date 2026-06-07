@@ -132,12 +132,30 @@ async function callGemini(messages, systemInstruction, apiKey, isJsonFormat) {
     if (isJsonFormat) config.responseMimeType = "application/json";
     if (systemInstruction) config.systemInstruction = systemInstruction;
 
-    const response = await ai.models.generateContent({
-        model: 'gemini-1.5-flash-latest',
-        contents: messages,
-        config: config
-    });
-    return response.text;
+    const geminiModelsToTry = [
+        "gemini-2.0-flash-exp",
+        "gemini-2.0-flash",
+        "gemini-1.5-flash",
+        "gemini-1.5-flash-8b",
+        "gemini-pro"
+    ];
+
+    let lastErrorMsg = "";
+    for (let model of geminiModelsToTry) {
+        try {
+            console.log(`[AI Router] Trying Gemini model: ${model}`);
+            const response = await ai.models.generateContent({
+                model: model,
+                contents: messages,
+                config: config
+            });
+            return response.text;
+        } catch (err) {
+            console.log(`[AI Router] Gemini model ${model} failed: ${err.message}`);
+            lastErrorMsg = err.message;
+        }
+    }
+    throw new Error(`Google Gemini Error: ${lastErrorMsg}`);
 }
 
 async function generateContentWithFallback(messages, systemInstruction, isJsonFormat, dbConfig) {
