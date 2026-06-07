@@ -715,7 +715,7 @@ router.get('/admin/analytics', isAdmin, async (req, res) => {
     let avgOrderValue = resolvedCount > 0 ? (rev / resolvedCount) : 0;
 
     let aiSuccess = false;
-    const isAiEnabled = process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.KIMI_API_KEY || process.env.OPENROUTER_API_KEY || (c && c.geminiApiKey);
+    const isAiEnabled = process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.KIMI_API_KEY || process.env.OPENROUTER_API_KEY || (c && c.geminiApiKey) || (c && c.groqApiKey);
     
     // Cache logic: 30 minutes (1800000 ms) for success, 5 minutes (300000 ms) for failure
     if (isAiEnabled) {
@@ -1046,7 +1046,8 @@ router.get('/admin/settings', isAdmin, async (req, res) => {
                 
                 <h4 style="margin: 15px 0 5px 0; color:#4f46e5;"><i class="fa-solid fa-robot"></i> AI Chatbot Setup</h4>
                 <label style="color:#4b5563; font-size:0.9rem;">Gemini API Key</label>
-                <input type="password" name="geminiKey" value="${c.geminiApiKey || ''}" placeholder="AI Studio Key" class="form-input">
+                <input type="password" name="geminiKey" value="${c.geminiApiKey || ''}" placeholder="AI Studio Key (Google Gemini)" class="form-input">
+                <input type="password" name="groqKey" value="${c.groqApiKey || ''}" placeholder="Groq API Key (Fastest)" class="form-input" style="margin-top: 5px;">
                 
                 <label style="color:#4b5563; font-size:0.9rem;">Enable AI Chatbot?</label>
                 <select name="aiChatbot" class="form-input">
@@ -1218,6 +1219,7 @@ router.post('/admin/toggles', isAdmin, async (req, res) => {
                 deliveryRadiusKm: parseFloat(req.body.radius),
                 etsMinutes: parseInt(req.body.ets),
                 geminiApiKey: req.body.geminiKey,
+                groqApiKey: req.body.groqKey,
                 enableAiChatbot: req.body.aiChatbot === 'true'
             }
         ); 

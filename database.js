@@ -99,6 +99,7 @@ const StoreSetting = mongoose.model('StoreSetting', new mongoose.Schema({
     coinRedeemThreshold: { type: Number, default: 100 },
     coinMinOrderValue: { type: Number, default: 100 },
     geminiApiKey: { type: String, default: "" },
+    groqApiKey: { type: String, default: "" },
     enableAiChatbot: { type: Boolean, default: false },
     aiPromoActive: { type: Boolean, default: false },
     aiPromoCode: { type: String, default: '' },
