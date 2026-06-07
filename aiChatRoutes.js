@@ -41,16 +41,17 @@ router.post('/api/ai-chat', async (req, res) => {
         if (req.user) {
             const userOrders = await Order.find({ phone: req.user.phone }).sort({ date: -1 }).limit(10);
             let totalSpend = userOrders.reduce((sum, o) => sum + o.totalPrice, 0);
-            userContextStr = `User is logged in!\nName: ${req.user.name}\nPhone: ${req.user.phone}\nTotal Coins: ${req.user.coins}\nTotal Lifetime Orders: ${req.user.totalOrders}\nTotal Lifetime Spend: ₹${totalSpend}\n`;
+            userContextStr = `User is logged in!\nName: ${req.user.name}\nPhone: ${req.user.phone}\nSaved Address: ${req.user.manualAddress || req.user.savedAddress || 'None'}\nTotal Coins: ${req.user.coins}\nTotal Lifetime Orders: ${req.user.totalOrders}\nTotal Lifetime Spend: ₹${totalSpend}\n`;
             if (userOrders.length > 0) {
                 userContextStr += `Recent Orders Status (VERY IMPORTANT FOR TRACKING):\n`;
                 userOrders.slice(0, 5).forEach(o => {
-                    userContextStr += `- ${o.orderId}: ${o.trackingStatus} (Type: ${o.orderType}, Total: ₹${o.totalPrice})\n`;
+                    let cancelText = (o.trackingStatus === 'Cancelled' && o.cancelReason) ? ` (Reason: ${o.cancelReason})` : '';
+                    userContextStr += `- ${o.orderId}: ${o.trackingStatus}${cancelText} (Type: ${o.orderType}, Total: ₹${o.totalPrice})\n`;
                 });
             } else {
                 userContextStr += `Live Orders: None currently active.\n`;
             }
-            userContextStr += `If the user asks about their history, spending, or live orders, use this data to assist them!`;
+            userContextStr += `If the user asks about their history, spending, live orders, or cancel reasons, use this data to assist them!`;
         }
 
 const systemInstruction = `You are Karni Cafe AI Assistant.
@@ -84,10 +85,10 @@ Rules for cartUpdates:
 - If the cart is not changing, just echo back their current cart.
 
 Checkout & Ordering Rules:
-- "triggerCheckout": true will just open the manual checkout UI for the user.
+- "triggerCheckout": true will open the manual checkout UI for the user.
 - "placeDirectOrder": true will silently place the order in the background for them! 
 - IF you want to use "placeDirectOrder": true, you MUST ensure you have their Name, WhatsApp Number (phone), Order Type (Dine-in/Delivery), and Location (Table No or Address) filled accurately in "customerData".
-- If the user is logged in (check User Context Data), you already know their Name and Phone! Just ask them if it's for Dine-in or Delivery, and what table/address.
+- If the user is logged in (check User Context Data), you already know their Name, Phone, and Saved Address! If their Saved Address is available, ask if they want delivery to that address. Do not ask for details you already have.
 - If they ask you to place the order, and you have the data, set "placeDirectOrder": true.
 `;
 
@@ -131,14 +132,15 @@ Checkout & Ordering Rules:
                 if (items.length > 0) {
                     let finalAmt = actualBaseTotal;
                     let delCharge = 0;
-                    if (parsedData.customerData.type === 'Delivery' && finalAmt < (config.freeDeliveryThreshold || 0)) {
+                    let isDelivery = parsedData.customerData.type && parsedData.customerData.type.toLowerCase().includes('delivery');
+                    if (isDelivery && finalAmt < (config.freeDeliveryThreshold || 0)) {
                         delCharge = (config.deliveryCharge || 0);
                         finalAmt += delCharge;
                     }
                     const oId = 'ORD-' + Math.random().toString(36).substring(2,8).toUpperCase();
                     
                     let finalLoc = parsedData.customerData.loc;
-                    if (parsedData.customerData.type !== 'Delivery' && finalLoc && !finalLoc.toLowerCase().includes('table')) {
+                    if (!isDelivery && finalLoc && !finalLoc.toLowerCase().includes('table')) {
                         finalLoc = 'Table ' + finalLoc;
                     }
 
@@ -147,7 +149,7 @@ Checkout & Ordering Rules:
                         customerName: parsedData.customerData.name, 
                         phone: parsedData.customerData.phone, 
                         tableNo: finalLoc, 
-                        orderType: parsedData.customerData.type === 'Delivery' ? 'Delivery' : 'Cafe', 
+                        orderType: isDelivery ? 'Delivery' : 'Cafe', 
                         paymentMethod: 'Cash', // AI orders default to Cash/Counter payment
                         items, 
                         baseTotal: actualBaseTotal,
