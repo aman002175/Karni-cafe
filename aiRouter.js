@@ -143,7 +143,11 @@ async function callGemini(messages, systemInstruction, apiKey, isJsonFormat) {
 async function generateContentWithFallback(messages, systemInstruction, isJsonFormat, dbConfig) {
     const keys = {
         groq: process.env.GROQ_API_KEY,
-        gemini: process.env.GEMINI_API_KEY || (dbConfig && dbConfig.geminiApiKey),
+        gemini: (function() {
+            let keyStr = process.env.GEMINI_API_KEY || (dbConfig && dbConfig.geminiApiKey) || "";
+            let keysArr = keyStr.split(',').map(k => k.trim()).filter(k => k);
+            return keysArr.length > 0 ? keysArr[Math.floor(Math.random() * keysArr.length)] : null;
+        })(),
         kimi: process.env.KIMI_API_KEY,
         openrouter: process.env.OPENROUTER_API_KEY
     };
