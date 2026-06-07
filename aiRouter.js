@@ -133,7 +133,7 @@ async function callGemini(messages, systemInstruction, apiKey, isJsonFormat) {
     if (systemInstruction) config.systemInstruction = systemInstruction;
 
     const response = await ai.models.generateContent({
-        model: 'gemini-1.5-flash',
+        model: 'gemini-1.5-flash-latest',
         contents: messages,
         config: config
     });
